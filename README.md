@@ -31,6 +31,35 @@ Software, 2026): o que mudou no projeto por causa de arquitetura, SOLID, Clean C
 | [`adrs/`](adrs/) | Registros de decisões de arquitetura |
 | [`diagrams/`](diagrams/) | Fontes dos diagramas (Mermaid) |
 
+## Como rodar
+
+Pré-requisitos: [Docker Desktop](https://www.docker.com/products/docker-desktop/) aberto e Git. Para o gerador de IA
+de verdade, ~6 GB de RAM livres e ~8 GB de disco.
+
+```bash
+git clone https://github.com/Cavalheiro07/revcode.git
+cd revcode
+docker compose -f docker-compose.local.yml up --build
+```
+
+No Linux e no Mac também dá para usar `./revcode.sh`, que confere os pré-requisitos antes. Sobe PostgreSQL, MongoDB,
+migrations e seed, API, frontend e o serviço das IAs:
+
+| O quê | Onde |
+|---|---|
+| Aplicação | http://localhost:5173 |
+| API | http://localhost:3333/api |
+| Documentação da API (Swagger) | http://localhost:3333/api/docs |
+| Jogador de teste | `demo@revcode.dev` / `demo12345` |
+| Administrador de teste | `admin@revcode.dev` / `admin12345` |
+
+Na primeira subida, o serviço das IAs baixa os modelos (~5 GB, uma vez só, sem login).
+
+Parar: `docker compose -f docker-compose.local.yml down` (com `-v`, apaga também os bancos e os modelos baixados).
+Rodar cada parte fora do Docker: [backend/README.md](backend/README.md), [frontend/README.md](frontend/README.md) e
+[ia/README.md](ia/README.md). Uso do sistema, revisão dos desafios gerados e problemas comuns:
+[docs/operacao.md](docs/operacao.md).
+
 ## Linters, formatação e testes
 
 | Parte | Ferramenta | Comandos |
@@ -63,4 +92,5 @@ O workflow [lint.yml](.github/workflows/lint.yml) roda tudo isso em todo PR, e o
 | [8. Conclusão](docs/8-conclusao.md) | O que funcionou, o que não funcionou e as referências |
 | [ADRs](adrs/) | As decisões de arquitetura, uma por arquivo |
 | [Diagramas](diagrams/) | As fontes dos diagramas em Mermaid |
+| [Operação](docs/operacao.md) | Roteiro de teste, revisão dos desafios gerados e problemas comuns |
 | [Visão geral do produto](VISAO_GERAL.md) | Regras do jogo, categorias e o pipeline de IA |
