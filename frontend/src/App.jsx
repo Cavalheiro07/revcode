@@ -7,6 +7,8 @@ import Metrics from './pages/Metrics.jsx';
 import History from './pages/History.jsx';
 import Account from './pages/Account.jsx';
 import Premium from './pages/Premium.jsx';
+import AdminLayout from './pages/admin/AdminLayout.jsx';
+import Overview from './pages/admin/Overview.jsx';
 import { LogoMark } from './components/Icons.jsx';
 import { useAuth } from './state/AuthContext.jsx';
 import { StatsProvider } from './state/StatsContext.jsx';
@@ -76,6 +78,9 @@ export default function App() {
         <Route path="/metricas" element={<Metrics />} />
         <Route path="/conta" element={<Account />} />
         <Route path="/premium" element={<Premium />} />
+        <Route path="/admin" element={<AdminLayout />}>
+          <Route index element={<Overview />} />
+        </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
