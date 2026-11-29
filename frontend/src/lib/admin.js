@@ -21,7 +21,7 @@ export const ROLES = [
   { id: 'ADMIN', label: 'Admin' },
 ];
 
-// Limites do gabarito (backend/src/modules/admin.ts).
+// Limites do gabarito (backend/src/modules/admin-challenges.ts).
 export const MIN_ANSWERS = 3;
 export const MAX_ANSWERS = 6;
 // Desafios por dia (backend/src/lib/daily.ts) e tamanho máximo do calendário.
