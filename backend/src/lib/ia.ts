@@ -62,32 +62,67 @@ export interface IaClient {
 const FORA_DO_AR =
   'O serviço das IAs está fora do ar. Suba o api.py do revcode_datasets (python api.py --mock ou python subir.py).';
 
+/**
+ * Esperas antes de cada nova tentativa (ms). Só as leituras (GET) tentam de novo: repetir um POST poderia gerar
+ * desafios duas vezes. Uma falha passageira (o serviço reiniciando, a rede piscando) não chega ao admin.
+ */
+export const RETRY_DELAYS_MS = [200, 600];
+/** Respostas que indicam que o serviço está momentaneamente indisponível e vale tentar de novo. */
+const TRANSIENT_STATUS = new Set([502, 503, 504]);
+
+type CallInit = { method?: string; body?: unknown; admin?: boolean };
+
+class TransientFailure extends Error {}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** O erro do serviço das IAs traduzido para o backend: 401/403 de lá é token errado daqui (IA_ADMIN_TOKEN). */
+function toAppError(status: number, data: { erro?: string } | null) {
+  const message = data?.erro ?? `O serviço das IAs respondeu ${status}.`;
+  if (status === 401 || status === 403) return new AppError(502, 'IA_TOKEN_INVALID', message);
+  return new AppError(status, 'IA_ERROR', message);
+}
+
 export function createIaClient(config: Config): IaClient {
   const base = config.IA_URL.replace(/\/$/, '');
 
-  async function call<T>(path: string, init: { method?: string; body?: unknown; admin?: boolean } = {}): Promise<T> {
+  function headersFor(init: CallInit) {
     const headers: Record<string, string> = {};
     if (init.body !== undefined) headers['Content-Type'] = 'application/json';
     if (init.admin) headers['X-Admin-Token'] = config.IA_ADMIN_TOKEN;
+    return headers;
+  }
+
+  /** Uma tentativa: falha de rede ou status passageiro viram TransientFailure; o resto vira AppError ou a resposta. */
+  async function attempt<T>(path: string, init: CallInit): Promise<T> {
     let res: Response;
     try {
       res = await fetch(`${base}${path}`, {
         method: init.method ?? 'GET',
-        headers,
+        headers: headersFor(init),
         body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
         signal: AbortSignal.timeout(config.IA_TIMEOUT_MS),
       });
     } catch {
-      throw new AppError(503, 'IA_UNAVAILABLE', FORA_DO_AR);
+      throw new TransientFailure();
     }
     const data = (await res.json().catch(() => null)) as (T & { erro?: string }) | null;
-    if (!res.ok) {
-      const message = data?.erro ?? `O serviço das IAs respondeu ${res.status}.`;
-      // 401/403 do serviço das IAs é configuração errada daqui (IA_ADMIN_TOKEN), não falta de permissão do admin.
-      const status = res.status === 401 || res.status === 403 ? 502 : res.status;
-      throw new AppError(status, res.status === 401 || res.status === 403 ? 'IA_TOKEN_INVALID' : 'IA_ERROR', message);
-    }
+    if (TRANSIENT_STATUS.has(res.status)) throw new TransientFailure();
+    if (!res.ok) throw toAppError(res.status, data);
     return data as T;
+  }
+
+  async function call<T>(path: string, init: CallInit = {}): Promise<T> {
+    const delays = (init.method ?? 'GET') === 'GET' ? RETRY_DELAYS_MS : [];
+    for (let i = 0; ; i++) {
+      try {
+        return await attempt<T>(path, init);
+      } catch (err) {
+        if (!(err instanceof TransientFailure)) throw err;
+        if (i >= delays.length) throw new AppError(503, 'IA_UNAVAILABLE', FORA_DO_AR);
+        await sleep(delays[i]);
+      }
+    }
   }
 
   return {
