@@ -4,6 +4,8 @@ import bcrypt from 'bcryptjs';
 // Regras de usuário usadas por mais de um módulo (cadastro, conta, admin de usuários e desafios): hash e
 // conferência de senha, o que pode sair na resposta e o erro de e-mail repetido do banco.
 
+const BCRYPT_ROUNDS = 10;
+
 export function publicUser(user: User) {
   return {
     id: user.id,
@@ -14,7 +16,7 @@ export function publicUser(user: User) {
   };
 }
 
-export const hashPassword = (password: string) => bcrypt.hash(password, 10);
+export const hashPassword = (password: string) => bcrypt.hash(password, BCRYPT_ROUNDS);
 export const checkPassword = (password: string, hash: string) => bcrypt.compare(password, hash);
 
 export function isUniqueViolation(err: unknown) {
