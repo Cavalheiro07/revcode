@@ -6,6 +6,18 @@ const ctx = setupTestApp();
 const createChallenge = (auth: Record<string, string>, overrides: Record<string, unknown> = {}) =>
   ctx.app.inject({ method: 'POST', url: '/api/admin/challenges', headers: auth, payload: challengeInput(overrides) });
 
+describe('permissões', () => {
+  it('recusa usuário comum e visitante nas rotas de admin', async () => {
+    const user = await registerUser(ctx.app);
+    const asUser = await ctx.app.inject({ method: 'GET', url: '/api/admin/challenges', headers: user.auth });
+    expect(asUser.statusCode).toBe(403);
+    expect(asUser.json().error.code).toBe('FORBIDDEN');
+
+    const anonymous = await ctx.app.inject({ method: 'GET', url: '/api/admin/users' });
+    expect(anonymous.statusCode).toBe(401);
+  });
+});
+
 describe('banco de desafios', () => {
   it('cria como rascunho, mostra o gabarito para o admin e publica', async () => {
     const admin = await registerAdmin(ctx.app);
@@ -167,6 +179,16 @@ describe('calendário', () => {
       payload: { challengeIds: [pub] },
     });
     expect(afterPlay.statusCode).toBe(409);
+  });
+
+  it('lista os usuários', async () => {
+    const admin = await registerAdmin(ctx.app);
+    await registerUser(ctx.app, { email: 'aluno@exemplo.com' });
+    const res = await ctx.app.inject({ method: 'GET', url: '/api/admin/users', headers: admin.auth });
+    expect(res.statusCode).toBe(200);
+    const emails = res.json().items.map((u: { email: string }) => u.email);
+    expect(emails).toContain('aluno@exemplo.com');
+    expect(res.json().items[0]).not.toHaveProperty('passwordHash');
   });
 });
 

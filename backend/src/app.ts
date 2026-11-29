@@ -18,6 +18,7 @@ import { AppError } from './lib/errors.js';
 import { authPlugin } from './plugins/auth.js';
 import { accountRoutes } from './modules/account.js';
 import { adminRoutes } from './modules/admin.js';
+import { adminUserRoutes } from './modules/admin-users.js';
 import { authRoutes } from './modules/auth.js';
 import { challengeRoutes } from './modules/challenges.js';
 import { healthRoutes } from './modules/health.js';
@@ -106,6 +107,7 @@ export async function buildApp(deps: AppDeps) {
       await api.register(challengeRoutes);
       await api.register(statsRoutes);
       await api.register(adminRoutes, { prefix: '/admin' });
+      await api.register(adminUserRoutes, { prefix: '/admin' });
     },
     { prefix: '/api' },
   );
