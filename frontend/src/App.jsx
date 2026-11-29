@@ -5,6 +5,8 @@ import Challenge from './pages/Challenge.jsx';
 import Result from './pages/Result.jsx';
 import Metrics from './pages/Metrics.jsx';
 import History from './pages/History.jsx';
+import Account from './pages/Account.jsx';
+import Premium from './pages/Premium.jsx';
 import { LogoMark } from './components/Icons.jsx';
 import { useAuth } from './state/AuthContext.jsx';
 import { StatsProvider } from './state/StatsContext.jsx';
@@ -72,6 +74,8 @@ export default function App() {
         <Route path="/desafio/:id/resultado" element={<Result />} />
         <Route path="/historico" element={<History />} />
         <Route path="/metricas" element={<Metrics />} />
+        <Route path="/conta" element={<Account />} />
+        <Route path="/premium" element={<Premium />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
