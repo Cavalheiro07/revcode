@@ -22,6 +22,7 @@ import { authRoutes } from './modules/auth.js';
 import { challengeRoutes } from './modules/challenges.js';
 import { healthRoutes } from './modules/health.js';
 import { preferencesRoutes } from './modules/preferences.js';
+import { statsRoutes } from './modules/stats.js';
 
 export interface AppDeps {
   config: Config;
@@ -103,6 +104,7 @@ export async function buildApp(deps: AppDeps) {
       await api.register(accountRoutes);
       await api.register(preferencesRoutes);
       await api.register(challengeRoutes);
+      await api.register(statsRoutes);
       await api.register(adminRoutes, { prefix: '/admin' });
     },
     { prefix: '/api' },
