@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { challengeInput, publishChallenge, registerAdmin, setupTestApp } from './helpers.js';
+import { challengeInput, publishChallenge, registerAdmin, registerUser, setupTestApp } from './helpers.js';
 
 const ctx = setupTestApp();
 
@@ -63,6 +63,45 @@ describe('banco de desafios', () => {
     expect(res.json().answers.map((a: { line: number }) => a.line)).toEqual([1, 4, 6]);
   });
 
+  it('bloqueia mudar código ou gabarito e excluir depois que alguém jogou, mas deixa arquivar', async () => {
+    const admin = await registerAdmin(ctx.app);
+    const user = await registerUser(ctx.app);
+    const id = await publishChallenge(ctx.app, admin.auth);
+    await ctx.app.inject({
+      method: 'POST',
+      url: `/api/challenges/${id}/submissions`,
+      headers: user.auth,
+      payload: { marks: [{ line: 1, category: 'nome_generico' }] },
+    });
+
+    const edit = await ctx.app.inject({
+      method: 'PATCH',
+      url: `/api/admin/challenges/${id}`,
+      headers: admin.auth,
+      payload: { code: 'print(1)\nprint(2)\nprint(3)\nprint(4)\nprint(5)' },
+    });
+    expect(edit.statusCode).toBe(409);
+    expect(edit.json().error.code).toBe('CHALLENGE_IN_USE');
+
+    const titleOnly = await ctx.app.inject({
+      method: 'PATCH',
+      url: `/api/admin/challenges/${id}`,
+      headers: admin.auth,
+      payload: { title: 'Só o título' },
+    });
+    expect(titleOnly.statusCode).toBe(200);
+
+    const del = await ctx.app.inject({ method: 'DELETE', url: `/api/admin/challenges/${id}`, headers: admin.auth });
+    expect(del.statusCode).toBe(409);
+
+    const archived = await ctx.app.inject({
+      method: 'POST',
+      url: `/api/admin/challenges/${id}/archive`,
+      headers: admin.auth,
+    });
+    expect(archived.json().status).toBe('ARCHIVED');
+  });
+
   it('exclui um rascunho que nunca foi usado', async () => {
     const admin = await registerAdmin(ctx.app);
     const id = (await createChallenge(admin.auth)).json().id;
@@ -70,6 +109,64 @@ describe('banco de desafios', () => {
     expect(del.statusCode).toBe(204);
     const get = await ctx.app.inject({ method: 'GET', url: `/api/admin/challenges/${id}`, headers: admin.auth });
     expect(get.statusCode).toBe(404);
+  });
+});
+
+describe('calendário', () => {
+  it('define os desafios de uma data na ordem escolhida, e é isso que os usuários recebem', async () => {
+    const admin = await registerAdmin(ctx.app);
+    const user = await registerUser(ctx.app);
+    const a = await publishChallenge(ctx.app, admin.auth, { title: 'A' });
+    const b = await publishChallenge(ctx.app, admin.auth, { title: 'B' });
+
+    const put = await ctx.app.inject({
+      method: 'PUT',
+      url: '/api/admin/daily/2026-10-04',
+      headers: admin.auth,
+      payload: { challengeIds: [b, a] },
+    });
+    expect(put.statusCode).toBe(200);
+
+    const daily = await ctx.app.inject({ method: 'GET', url: '/api/daily', headers: user.auth });
+    expect(daily.json().challenges.map((c: { title: string }) => c.title)).toEqual(['B', 'A']);
+  });
+
+  it('recusa desafio não publicado, data inválida e mudança depois que alguém jogou', async () => {
+    const admin = await registerAdmin(ctx.app);
+    const user = await registerUser(ctx.app);
+    const draft = (await createChallenge(admin.auth)).json().id;
+    const pub = await publishChallenge(ctx.app, admin.auth);
+
+    const notPublished = await ctx.app.inject({
+      method: 'PUT',
+      url: '/api/admin/daily/2026-10-04',
+      headers: admin.auth,
+      payload: { challengeIds: [draft] },
+    });
+    expect(notPublished.statusCode).toBe(400);
+
+    const badDate = await ctx.app.inject({
+      method: 'PUT',
+      url: '/api/admin/daily/04-10-2026',
+      headers: admin.auth,
+      payload: { challengeIds: [pub] },
+    });
+    expect(badDate.statusCode).toBe(400);
+    expect(badDate.json().error.code).toBe('INVALID_DATE');
+
+    await ctx.app.inject({
+      method: 'POST',
+      url: `/api/challenges/${pub}/submissions`,
+      headers: user.auth,
+      payload: { marks: [{ line: 1, category: 'nome_generico' }] },
+    });
+    const afterPlay = await ctx.app.inject({
+      method: 'PUT',
+      url: '/api/admin/daily/2026-10-04',
+      headers: admin.auth,
+      payload: { challengeIds: [pub] },
+    });
+    expect(afterPlay.statusCode).toBe(409);
   });
 });
 
@@ -97,6 +194,25 @@ describe('busca, paginação e importação', () => {
     ).toEqual(['Somar dígitos', 'Somar lista']);
   });
 
+  it('importa um lote já publicado, que entra na fila do desafio diário', async () => {
+    const admin = await registerAdmin(ctx.app);
+    const user = await registerUser(ctx.app);
+    const res = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/admin/challenges/import',
+      headers: admin.auth,
+      payload: {
+        publish: true,
+        challenges: [challengeInput({ title: 'IA 1', origin: 'IA' }), challengeInput({ title: 'IA 2', origin: 'IA' })],
+      },
+    });
+    expect(res.statusCode).toBe(201);
+    expect(res.json().count).toBe(2);
+
+    const daily = await ctx.app.inject({ method: 'GET', url: '/api/daily', headers: user.auth });
+    expect(daily.json().challenges.map((c: { title: string }) => c.title)).toEqual(['IA 1', 'IA 2']);
+  });
+
   it('não importa nada se um desafio do lote for inválido', async () => {
     const admin = await registerAdmin(ctx.app);
     const bad = challengeInput({
@@ -119,6 +235,50 @@ describe('busca, paginação e importação', () => {
 describe('calendário', () => {
   const putDaily = (auth: Record<string, string>, date: string, challengeIds: string[]) =>
     ctx.app.inject({ method: 'PUT', url: `/api/admin/daily/${date}`, headers: auth, payload: { challengeIds } });
+  const play = (auth: Record<string, string>, id: string) =>
+    ctx.app.inject({
+      method: 'POST',
+      url: `/api/challenges/${id}/submissions`,
+      headers: auth,
+      payload: { marks: [{ line: 1, category: 'nome_generico' }] },
+    });
+
+  it('lista o período com os desafios e quantos envios cada dia teve', async () => {
+    const admin = await registerAdmin(ctx.app);
+    const user = await registerUser(ctx.app);
+    const a = await publishChallenge(ctx.app, admin.auth, { title: 'A' });
+    const b = await publishChallenge(ctx.app, admin.auth, { title: 'B' });
+    const c = await publishChallenge(ctx.app, admin.auth, { title: 'C' });
+    await putDaily(admin.auth, '2026-10-04', [a, b]);
+    await putDaily(admin.auth, '2026-10-06', [c]);
+    await play(user.auth, a);
+
+    const res = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/admin/daily?from=2026-10-01&to=2026-10-31',
+      headers: admin.auth,
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().days).toEqual([
+      {
+        date: '2026-10-04',
+        submissionCount: 1,
+        challenges: [
+          { position: 1, id: a, title: 'A', status: 'PUBLISHED' },
+          { position: 2, id: b, title: 'B', status: 'PUBLISHED' },
+        ],
+      },
+      { date: '2026-10-06', submissionCount: 0, challenges: [{ position: 1, id: c, title: 'C', status: 'PUBLISHED' }] },
+    ]);
+
+    const tooLong = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/admin/daily?from=2026-01-01&to=2026-12-31',
+      headers: admin.auth,
+    });
+    expect(tooLong.statusCode).toBe(400);
+  });
+
   it('não deixa um desafio cair em dois dias', async () => {
     const admin = await registerAdmin(ctx.app);
     const a = await publishChallenge(ctx.app, admin.auth);
@@ -126,5 +286,22 @@ describe('calendário', () => {
     const again = await putDaily(admin.auth, '2026-10-06', [a]);
     expect(again.statusCode).toBe(409);
     expect(again.json().error.code).toBe('CHALLENGE_ALREADY_SCHEDULED');
+  });
+
+  it('limpa uma data ainda não jogada, e a API volta a escolher sozinha', async () => {
+    const admin = await registerAdmin(ctx.app);
+    const user = await registerUser(ctx.app);
+    const a = await publishChallenge(ctx.app, admin.auth, { title: 'A' });
+    const b = await publishChallenge(ctx.app, admin.auth, { title: 'B' });
+    await putDaily(admin.auth, '2026-10-04', [b]);
+
+    const del = await ctx.app.inject({ method: 'DELETE', url: '/api/admin/daily/2026-10-04', headers: admin.auth });
+    expect(del.statusCode).toBe(204);
+    const daily = await ctx.app.inject({ method: 'GET', url: '/api/daily', headers: user.auth });
+    expect(daily.json().challenges.map((c: { id: string }) => c.id)).toEqual([a, b]);
+
+    await play(user.auth, a);
+    const played = await ctx.app.inject({ method: 'DELETE', url: '/api/admin/daily/2026-10-04', headers: admin.auth });
+    expect(played.statusCode).toBe(409);
   });
 });
