@@ -13,11 +13,13 @@ import {
 } from 'fastify-type-provider-zod';
 import type { Config } from './config.js';
 import type { Clock } from './lib/clock.js';
+import type { IaClient } from './lib/ia.js';
 import type { PreferencesStore } from './lib/preferences.js';
 import { AppError } from './lib/errors.js';
 import { authPlugin } from './plugins/auth.js';
 import { accountRoutes } from './modules/account.js';
 import { adminRoutes } from './modules/admin.js';
+import { adminIaRoutes } from './modules/admin-ia.js';
 import { adminUserRoutes } from './modules/admin-users.js';
 import { authRoutes } from './modules/auth.js';
 import { challengeRoutes } from './modules/challenges.js';
@@ -31,6 +33,8 @@ export interface AppDeps {
   clock: Clock;
   /** Preferências por usuário (tema e premium), no MongoDB. */
   preferences: PreferencesStore;
+  /** Cliente do serviço das IAs; sem ele, um é criado a partir de IA_URL. */
+  ia?: IaClient;
 }
 
 declare module 'fastify' {
@@ -108,6 +112,7 @@ export async function buildApp(deps: AppDeps) {
       await api.register(statsRoutes);
       await api.register(adminRoutes, { prefix: '/admin' });
       await api.register(adminUserRoutes, { prefix: '/admin' });
+      await api.register(adminIaRoutes, { prefix: '/admin', ia: deps.ia });
     },
     { prefix: '/api' },
   );
