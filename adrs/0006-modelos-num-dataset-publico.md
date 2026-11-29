@@ -2,7 +2,7 @@
 
 - **Status:** aceito
 - **Data:** 2026-11-26
-- **PR que implementou:** {{PR:feat/ia-implantacao}}
+- **PR que implementou:** [#19](https://github.com/Cavalheiro07/revcode/pull/19)
 
 ## Contexto
 
