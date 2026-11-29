@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { convertFromIa, statementOf, titleOf } from '../src/lib/ia-conversao.js';
-import { DESAFIO_LINHA_DUPLA, DESAFIO_OK } from './ia-fixtures.js';
+import { DESAFIO_LINHA_DUPLA, DESAFIO_LINHAS_DEMAIS, DESAFIO_OK } from './ia-fixtures.js';
 
 describe('conversão de um desafio do gerador', () => {
   it('junta os itens da mesma linha e categoria e preenche os campos do banco', () => {
@@ -30,6 +30,11 @@ describe('conversão de um desafio do gerador', () => {
   it('recusa linha com duas categorias: escolher uma deixaria a outra fora do gabarito', () => {
     const result = convertFromIa(DESAFIO_LINHA_DUPLA);
     expect(result).toEqual({ ok: false, reason: expect.stringContaining('A linha 4 tem mais de uma categoria') });
+  });
+
+  it('recusa gabarito com mais de 6 linhas', () => {
+    const result = convertFromIa(DESAFIO_LINHAS_DEMAIS);
+    expect(result).toEqual({ ok: false, reason: expect.stringContaining('marca 8 linhas') });
   });
 
   it('tira assinatura e exemplos do enunciado e acha o título', () => {
