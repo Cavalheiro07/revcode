@@ -78,6 +78,7 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
         throw badRequest('INVALID_PASSWORD', 'A senha está incorreta.');
       }
       await prisma.user.delete({ where: { id: request.currentUser.id } });
+      await app.deps.preferences.remove(request.currentUser.id);
       return reply.status(204).send();
     },
   );

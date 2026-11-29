@@ -13,16 +13,20 @@ import {
 } from 'fastify-type-provider-zod';
 import type { Config } from './config.js';
 import type { Clock } from './lib/clock.js';
+import type { PreferencesStore } from './lib/preferences.js';
 import { AppError } from './lib/errors.js';
 import { authPlugin } from './plugins/auth.js';
 import { accountRoutes } from './modules/account.js';
 import { authRoutes } from './modules/auth.js';
 import { healthRoutes } from './modules/health.js';
+import { preferencesRoutes } from './modules/preferences.js';
 
 export interface AppDeps {
   config: Config;
   prisma: PrismaClient;
   clock: Clock;
+  /** Preferências por usuário (tema e premium), no MongoDB. */
+  preferences: PreferencesStore;
 }
 
 declare module 'fastify' {
@@ -95,6 +99,7 @@ export async function buildApp(deps: AppDeps) {
       await api.register(healthRoutes);
       await api.register(authRoutes);
       await api.register(accountRoutes);
+      await api.register(preferencesRoutes);
     },
     { prefix: '/api' },
   );
