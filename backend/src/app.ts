@@ -1,4 +1,6 @@
 import cors from '@fastify/cors';
+import jwt from '@fastify/jwt';
+import rateLimit from '@fastify/rate-limit';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
 import type { PrismaClient } from '@prisma/client';
@@ -12,6 +14,9 @@ import {
 import type { Config } from './config.js';
 import type { Clock } from './lib/clock.js';
 import { AppError } from './lib/errors.js';
+import { authPlugin } from './plugins/auth.js';
+import { accountRoutes } from './modules/account.js';
+import { authRoutes } from './modules/auth.js';
 import { healthRoutes } from './modules/health.js';
 
 export interface AppDeps {
@@ -37,6 +42,8 @@ export async function buildApp(deps: AppDeps) {
   app.decorate('deps', deps);
 
   await app.register(cors, { origin: config.CORS_ORIGIN.split(',').map((o) => o.trim()) });
+  await app.register(rateLimit, { global: false });
+  await app.register(jwt, { secret: config.JWT_SECRET, sign: { expiresIn: config.JWT_EXPIRES_IN } });
   await app.register(swagger, {
     openapi: {
       info: { title: 'RevCode API', version: '0.1.0' },
@@ -82,9 +89,12 @@ export async function buildApp(deps: AppDeps) {
       .send({ error: { code: 'NOT_FOUND', message: `Rota ${request.method} ${request.url} não existe.` } });
   });
 
+  await app.register(authPlugin);
   await app.register(
     async (api) => {
       await api.register(healthRoutes);
+      await api.register(authRoutes);
+      await api.register(accountRoutes);
     },
     { prefix: '/api' },
   );

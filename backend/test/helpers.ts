@@ -53,3 +53,24 @@ export function setupTestApp(overrides: Record<string, string> = {}) {
   });
   return ctx;
 }
+
+let userSeq = 0;
+
+export async function registerUser(app: App, data: Partial<{ name: string; email: string; password: string }> = {}) {
+  userSeq += 1;
+  const body = {
+    name: data.name ?? `Pessoa ${userSeq}`,
+    email: data.email ?? `pessoa${userSeq}@exemplo.com`,
+    password: data.password ?? 'senha-segura-123',
+  };
+  const res = await app.inject({ method: 'POST', url: '/api/auth/register', payload: body });
+  if (res.statusCode !== 201) throw new Error(`cadastro falhou: ${res.statusCode} ${res.body}`);
+  const json = res.json() as { token: string; user: { id: string } };
+  return { ...json, ...body, auth: { authorization: `Bearer ${json.token}` } };
+}
+
+export async function registerAdmin(app: App) {
+  const user = await registerUser(app);
+  await prisma.user.update({ where: { id: user.user.id }, data: { role: 'ADMIN' } });
+  return user;
+}
