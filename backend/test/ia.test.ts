@@ -120,4 +120,15 @@ describe('resiliência', () => {
       flaky.close();
     }
   });
+
+  it('não repete um pedido de geração, que poderia gerar desafios duas vezes', async () => {
+    const { flaky, metodos, ia } = await instavel(1);
+    try {
+      const erro = await ia.gerar(2).catch((e) => e);
+      expect(erro).toMatchObject({ statusCode: 503, code: 'IA_UNAVAILABLE' });
+      expect(metodos).toEqual(['POST']);
+    } finally {
+      flaky.close();
+    }
+  });
 });
