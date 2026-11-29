@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, type Category } from '@prisma/client';
 import { afterAll, beforeEach } from 'vitest';
 import { buildApp, type App } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
@@ -74,4 +74,71 @@ export async function registerAdmin(app: App) {
   const user = await registerUser(app);
   await prisma.user.update({ where: { id: user.user.id }, data: { role: 'ADMIN' } });
   return user;
+}
+
+export const SECURITY_CODE = `S = input()
+for i in range(9):
+    hikaku = str(i) + str(i)
+    # print(hikaku)
+    if (hikaku in S) == True:
+        result = "Bad"
+        break
+    else:
+        result = "Good"
+print(result)`;
+
+export function challengeInput(overrides: Record<string, unknown> = {}) {
+  return {
+    title: 'Verificar se um código de 4 dígitos é seguro',
+    context: 'Leia um código de 4 dígitos S e diga se ele é "Bad" ou "Good".',
+    format: 'SCRIPT',
+    difficulty: 2,
+    fileName: 'seguranca.py',
+    code: SECURITY_CODE,
+    cleanCode: SECURITY_CODE.replace('    # print(hikaku)\n', ''),
+    answers: [
+      {
+        line: 1,
+        category: 'nome_generico' as Category,
+        rule: 'ast:nome_variavel',
+        explanation: 'The variable name does not describe what it holds.',
+      },
+      {
+        line: 4,
+        category: 'comentario_ruim' as Category,
+        rule: 'ruff:ERA001',
+        explanation: 'Commented-out code is noise.',
+      },
+      {
+        line: 5,
+        category: 'condicional_confusa' as Category,
+        rule: 'ruff:E712',
+        explanation: 'Comparing with True is redundant.',
+      },
+    ],
+    ...overrides,
+  };
+}
+
+/** Cria e publica um desafio direto pela API de admin. Devolve o id. */
+export async function publishChallenge(
+  app: App,
+  adminAuth: Record<string, string>,
+  overrides: Record<string, unknown> = {},
+) {
+  const created = await app.inject({
+    method: 'POST',
+    url: '/api/admin/challenges',
+    headers: adminAuth,
+    payload: challengeInput(overrides),
+  });
+  if (created.statusCode !== 201) throw new Error(`criar desafio falhou: ${created.statusCode} ${created.body}`);
+  const id = (created.json() as { id: string }).id;
+  const published = await app.inject({
+    method: 'POST',
+    url: `/api/admin/challenges/${id}/publish`,
+    headers: adminAuth,
+  });
+  if (published.statusCode !== 200) throw new Error(`publicar falhou: ${published.statusCode} ${published.body}`);
+  return id;
 }
