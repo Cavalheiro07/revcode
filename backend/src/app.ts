@@ -17,6 +17,7 @@ import type { PreferencesStore } from './lib/preferences.js';
 import { AppError } from './lib/errors.js';
 import { authPlugin } from './plugins/auth.js';
 import { accountRoutes } from './modules/account.js';
+import { adminRoutes } from './modules/admin.js';
 import { authRoutes } from './modules/auth.js';
 import { healthRoutes } from './modules/health.js';
 import { preferencesRoutes } from './modules/preferences.js';
@@ -100,6 +101,7 @@ export async function buildApp(deps: AppDeps) {
       await api.register(authRoutes);
       await api.register(accountRoutes);
       await api.register(preferencesRoutes);
+      await api.register(adminRoutes, { prefix: '/admin' });
     },
     { prefix: '/api' },
   );
