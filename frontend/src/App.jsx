@@ -9,6 +9,8 @@ import Account from './pages/Account.jsx';
 import Premium from './pages/Premium.jsx';
 import AdminLayout from './pages/admin/AdminLayout.jsx';
 import Overview from './pages/admin/Overview.jsx';
+import Challenges from './pages/admin/Challenges.jsx';
+import ChallengeImport from './pages/admin/ChallengeImport.jsx';
 import { LogoMark } from './components/Icons.jsx';
 import { useAuth } from './state/AuthContext.jsx';
 import { StatsProvider } from './state/StatsContext.jsx';
@@ -80,6 +82,8 @@ export default function App() {
         <Route path="/premium" element={<Premium />} />
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<Overview />} />
+          <Route path="desafios" element={<Challenges />} />
+          <Route path="desafios/importar" element={<ChallengeImport />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
