@@ -1,0 +1,122 @@
+# RevCode completo para rodar na sua máquina com UM comando:
+#
+#   docker compose -f docker-compose.local.yml up --build
+#
+# (ou ./revcode.sh, que confere os pré-requisitos e mostra os endereços no final)
+#
+# Sobe: bancos (Postgres e MongoDB) -> migrations + seed -> API -> frontend, mais o serviço das IAs.
+# Não precisa de .env nem de Node instalado: tudo roda em contêineres, com valores só para teste local.
+#
+#   Frontend  http://localhost:5173      admin: admin@revcode.dev / admin12345
+#   API       http://localhost:3333/api  jogador: demo@revcode.dev / demo12345
+#   Swagger   http://localhost:3333/api/docs
+#
+# Sem RAM para os modelos (~6 GB livres)? Use os desafios prontos, sem baixar nada:
+#   IA_MODO=teste docker compose -f docker-compose.local.yml up --build
+name: revcode
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: revcode
+      POSTGRES_PASSWORD: revcode
+      POSTGRES_DB: revcode
+    ports:
+      - "${DB_PORT:-55432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./backend/docker/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U revcode -d revcode"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Preferências dos usuários (tema claro/escuro e plano premium).
+  mongo:
+    image: mongo:7
+    ports:
+      - "${MONGO_PORT:-27017}:27017"
+    volumes:
+      - mongodata:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Roda uma vez: aplica as migrations e popula o banco (admin, jogador demo e 5 desafios). Pode rodar de novo sem duplicar.
+  seed:
+    build: ./backend
+    command: sh -c "npx prisma migrate deploy && npm run db:seed"
+    restart: "no"
+    environment: &api-env
+      DATABASE_URL: postgresql://revcode:revcode@db:5432/revcode
+      JWT_SECRET: segredo-somente-para-teste-local
+      CORS_ORIGIN: http://localhost:5173
+      TIMEZONE: America/Sao_Paulo
+      ADMIN_EMAIL: admin@revcode.dev
+      ADMIN_PASSWORD: admin12345
+      AUTH_RATE_LIMIT_MAX: "100"
+      IA_URL: http://ia:8000/v1
+      MONGO_URL: mongodb://mongo:27017
+      MONGO_DB: revcode
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    build: ./backend
+    environment: *api-env
+    ports:
+      - "3333:3333"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3333/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+      mongo:
+        condition: service_healthy
+
+  # Os 3 modelos treinados + a API que gera e audita os desafios (pasta ia/).
+  # Na primeira vez baixa ~5 GB do Kaggle (sem login) para o volume ia-modelos; depois sobe em segundos.
+  # O llama-server da imagem é x64, então no Mac com Apple Silicon ele roda emulado (mais lento).
+  ia:
+    build: ./ia
+    platform: linux/amd64
+    environment:
+      IA_MODO: ${IA_MODO:-modelos}
+      IA_MODELOS_REPO: ${IA_MODELOS_REPO:-kaggle:gustavocavalheiro07/revcode-modelos}
+      IA_ADMIN_TOKEN: ${IA_ADMIN_TOKEN:-}
+    volumes:
+      - ia-modelos:/modelos
+      - ia-estado:/estado
+
+  # Vite em modo dev (com hot reload): o código de frontend/ é montado dentro do contêiner.
+  frontend:
+    image: node:22-alpine
+    working_dir: /app
+    command: sh -c "npm install --no-audit --no-fund && npm run dev -- --host 0.0.0.0 --port 5173 --strictPort"
+    environment:
+      API_URL: http://api:3333
+      WATCH_POLLING: "1"
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      - frontend-node-modules:/app/node_modules
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  mongodata:
+  ia-modelos:
+  ia-estado:
+  frontend-node-modules:
