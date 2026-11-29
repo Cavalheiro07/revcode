@@ -1,4 +1,6 @@
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import Landing from './pages/Landing.jsx';
+import Today from './pages/Today.jsx';
 import { LogoMark } from './components/Icons.jsx';
 import { useAuth } from './state/AuthContext.jsx';
 import { StatsProvider } from './state/StatsContext.jsx';
@@ -57,8 +59,12 @@ function PublicOnly() {
 export default function App() {
   return (
     <Routes>
-      <Route element={<PublicOnly />}></Route>
-      <Route element={<Protected />}></Route>
+      <Route element={<PublicOnly />}>
+        <Route path="/" element={<Landing />} />
+      </Route>
+      <Route element={<Protected />}>
+        <Route path="/hoje" element={<Today />} />
+      </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
