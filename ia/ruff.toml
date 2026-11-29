@@ -1,0 +1,10 @@
+# ruff do serviço das IAs: as mesmas regras de Clean Code usadas no repositório dos datasets.
+line-length = 120
+target-version = "py310"
+extend-exclude = ["dados", "modelos", "estado", "saida"]
+
+[lint]
+select = ["E", "F", "W", "B", "SIM", "RET", "ERA", "PLW", "PLR2004", "BLE", "S110", "S112", "I", "ARG"]
+
+[format]
+quote-style = "double"
