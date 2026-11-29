@@ -1,6 +1,8 @@
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import Landing from './pages/Landing.jsx';
 import Today from './pages/Today.jsx';
+import Challenge from './pages/Challenge.jsx';
+import Result from './pages/Result.jsx';
 import { LogoMark } from './components/Icons.jsx';
 import { useAuth } from './state/AuthContext.jsx';
 import { StatsProvider } from './state/StatsContext.jsx';
@@ -64,6 +66,8 @@ export default function App() {
       </Route>
       <Route element={<Protected />}>
         <Route path="/hoje" element={<Today />} />
+        <Route path="/desafio/:id" element={<Challenge />} />
+        <Route path="/desafio/:id/resultado" element={<Result />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
