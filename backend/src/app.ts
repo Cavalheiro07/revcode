@@ -18,7 +18,8 @@ import type { PreferencesStore } from './lib/preferences.js';
 import { AppError } from './lib/errors.js';
 import { authPlugin } from './plugins/auth.js';
 import { accountRoutes } from './modules/account.js';
-import { adminRoutes } from './modules/admin.js';
+import { adminCalendarRoutes } from './modules/admin-calendar.js';
+import { adminChallengeRoutes } from './modules/admin-challenges.js';
 import { adminIaRoutes } from './modules/admin-ia.js';
 import { adminUserRoutes } from './modules/admin-users.js';
 import { authRoutes } from './modules/auth.js';
@@ -110,7 +111,8 @@ export async function buildApp(deps: AppDeps) {
       await api.register(preferencesRoutes);
       await api.register(challengeRoutes);
       await api.register(statsRoutes);
-      await api.register(adminRoutes, { prefix: '/admin' });
+      await api.register(adminChallengeRoutes, { prefix: '/admin' });
+      await api.register(adminCalendarRoutes, { prefix: '/admin' });
       await api.register(adminUserRoutes, { prefix: '/admin' });
       await api.register(adminIaRoutes, { prefix: '/admin', ia: deps.ia });
     },
