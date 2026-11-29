@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config.js';
 import { AppError } from '../src/lib/errors.js';
-import { createIaClient } from '../src/lib/ia.js';
+import { createIaClient, RETRY_DELAYS_MS } from '../src/lib/ia.js';
 
 // O cliente fala HTTP com o serviço das IAs (api.py): aqui, com um servidor falso de verdade.
 let pedidos: { method: string; url: string; token?: string; body: string }[] = [];
@@ -81,5 +81,43 @@ describe('cliente do serviço das IAs', () => {
       .saude()
       .catch((e) => e);
     expect(erro).toMatchObject({ statusCode: 503, code: 'IA_UNAVAILABLE' });
+  });
+});
+
+describe('resiliência', () => {
+  // Servidor que responde 503 nas primeiras `falhas` requisições e depois funciona.
+  async function instavel(falhas: number) {
+    let vistos = 0;
+    const metodos: string[] = [];
+    const flaky = createServer((req, res) => {
+      metodos.push(req.method!);
+      vistos += 1;
+      res.writeHead(vistos <= falhas ? 503 : 200, { 'Content-Type': 'application/json' });
+      res.end(vistos <= falhas ? '{"erro": "reiniciando"}' : '{"ok": true, "modo": "mock", "rodando": false}');
+    });
+    await new Promise<void>((resolve) => flaky.listen(0, '127.0.0.1', resolve));
+    const base = `http://127.0.0.1:${(flaky.address() as AddressInfo).port}/v1`;
+    return { flaky, metodos, ia: client({ IA_URL: base }) };
+  }
+
+  it('tenta de novo uma leitura que falhou por um momento', async () => {
+    const { flaky, metodos, ia } = await instavel(2);
+    try {
+      expect(await ia.saude()).toMatchObject({ ok: true });
+      expect(metodos).toEqual(['GET', 'GET', 'GET']);
+    } finally {
+      flaky.close();
+    }
+  });
+
+  it('desiste depois das novas tentativas e avisa que o serviço está fora do ar', async () => {
+    const { flaky, metodos, ia } = await instavel(10);
+    try {
+      const erro = await ia.saude().catch((e) => e);
+      expect(erro).toMatchObject({ statusCode: 503, code: 'IA_UNAVAILABLE' });
+      expect(metodos).toHaveLength(RETRY_DELAYS_MS.length + 1);
+    } finally {
+      flaky.close();
+    }
   });
 });
