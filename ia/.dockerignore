@@ -1,0 +1,5 @@
+modelos/
+estado/
+__pycache__/
+*.pyc
+saida/

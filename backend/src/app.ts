@@ -1,4 +1,6 @@
 import cors from '@fastify/cors';
+import jwt from '@fastify/jwt';
+import rateLimit from '@fastify/rate-limit';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
 import type { PrismaClient } from '@prisma/client';
@@ -11,13 +13,28 @@ import {
 } from 'fastify-type-provider-zod';
 import type { Config } from './config.js';
 import type { Clock } from './lib/clock.js';
+import type { IaClient } from './lib/ia.js';
+import type { PreferencesStore } from './lib/preferences.js';
 import { AppError } from './lib/errors.js';
+import { authPlugin } from './plugins/auth.js';
+import { accountRoutes } from './modules/account.js';
+import { adminRoutes } from './modules/admin.js';
+import { adminIaRoutes } from './modules/admin-ia.js';
+import { adminUserRoutes } from './modules/admin-users.js';
+import { authRoutes } from './modules/auth.js';
+import { challengeRoutes } from './modules/challenges.js';
 import { healthRoutes } from './modules/health.js';
+import { preferencesRoutes } from './modules/preferences.js';
+import { statsRoutes } from './modules/stats.js';
 
 export interface AppDeps {
   config: Config;
   prisma: PrismaClient;
   clock: Clock;
+  /** Preferências por usuário (tema e premium), no MongoDB. */
+  preferences: PreferencesStore;
+  /** Cliente do serviço das IAs; sem ele, um é criado a partir de IA_URL. */
+  ia?: IaClient;
 }
 
 declare module 'fastify' {
@@ -37,6 +54,8 @@ export async function buildApp(deps: AppDeps) {
   app.decorate('deps', deps);
 
   await app.register(cors, { origin: config.CORS_ORIGIN.split(',').map((o) => o.trim()) });
+  await app.register(rateLimit, { global: false });
+  await app.register(jwt, { secret: config.JWT_SECRET, sign: { expiresIn: config.JWT_EXPIRES_IN } });
   await app.register(swagger, {
     openapi: {
       info: { title: 'RevCode API', version: '0.1.0' },
@@ -82,9 +101,18 @@ export async function buildApp(deps: AppDeps) {
       .send({ error: { code: 'NOT_FOUND', message: `Rota ${request.method} ${request.url} não existe.` } });
   });
 
+  await app.register(authPlugin);
   await app.register(
     async (api) => {
       await api.register(healthRoutes);
+      await api.register(authRoutes);
+      await api.register(accountRoutes);
+      await api.register(preferencesRoutes);
+      await api.register(challengeRoutes);
+      await api.register(statsRoutes);
+      await api.register(adminRoutes, { prefix: '/admin' });
+      await api.register(adminUserRoutes, { prefix: '/admin' });
+      await api.register(adminIaRoutes, { prefix: '/admin', ia: deps.ia });
     },
     { prefix: '/api' },
   );

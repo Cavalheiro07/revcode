@@ -1,0 +1,5 @@
+# Baixados ou gerados ao rodar: os modelos vêm do Kaggle (baixar_modelos.py).
+modelos/
+estado/
+__pycache__/
+saida/
