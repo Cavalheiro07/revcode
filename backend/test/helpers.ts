@@ -3,6 +3,7 @@ import { afterAll, beforeEach } from 'vitest';
 import { buildApp, type App } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import type { Clock } from '../src/lib/clock.js';
+import { MemoryPreferencesStore } from '../src/lib/preferences.js';
 
 export const prisma = new PrismaClient();
 
@@ -34,7 +35,7 @@ export async function makeApp(overrides: Record<string, string> = {}) {
     AUTH_RATE_LIMIT_MAX: '1000',
     ...overrides,
   });
-  const app = await buildApp({ config, prisma, clock });
+  const app = await buildApp({ config, prisma, clock, preferences: new MemoryPreferencesStore() });
   await app.ready();
   return { app, clock };
 }
