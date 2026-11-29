@@ -37,6 +37,7 @@ Software, 2026): o que mudou no projeto por causa de arquitetura, SOLID, Clean C
 |---|---|---|
 | Backend | ESLint + Prettier, TypeScript, Vitest | `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test` (em `backend/`) |
 | Frontend | ESLint + Prettier | `npm run lint`, `npm run format:check`, `npm run build` (em `frontend/`) |
+| Serviço das IAs | ruff | `ruff check .` e `ruff format --check .` (em `ia/`) |
 
 O workflow [lint.yml](.github/workflows/lint.yml) roda tudo isso em todo PR, e o `main` só aceita merge com ele verde.
 
