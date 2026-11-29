@@ -1,0 +1,152 @@
+import type { Category, ChallengeFormat } from '@prisma/client';
+import type { DesafioIa, ItemGabaritoIa } from './ia.js';
+import { lineCount } from './schemas.js';
+
+// Converte um desafio do serviço das IAs para o formato do banco do RevCode.
+//
+// O gabarito daqui tem um problema por linha (ChallengeAnswer é único por desafio e linha) e de 3 a 6 itens.
+// O do serviço das IAs pode ter vários itens na mesma linha (o mesmo except dispara E722 e S110) e marca toda
+// linha de um bloco duplicado. Itens da mesma linha e categoria viram um só; uma linha com duas categorias, ou
+// mais de 6 linhas, não cabe no jogo: escolher uma deixaria a outra fora do gabarito e puniria quem a marcasse.
+
+export const SOURCE_IA = 'revcode-ia';
+const MIN_LINES = 3;
+const MAX_LINES = 6;
+const MAX_TITLE = 160;
+const MAX_CONTEXT = 2000;
+const MAX_FILE_NAME = 80;
+const MAX_RULE = 120;
+const MAX_EXPLANATION = 1000;
+const MAX_DIFFICULTY = 5;
+
+const CATEGORIES = new Set<string>([
+  'nome_generico',
+  'comentario_ruim',
+  'codigo_morto',
+  'condicional_confusa',
+  'magic_values',
+  'retorno_inconsistente',
+  'efeito_colateral',
+  'erro_vago',
+  'duplicacao',
+  'multiplas_responsabilidades',
+]);
+const FORMATS: Record<string, ChallengeFormat> = { funcao: 'FUNCAO', script: 'SCRIPT', classe: 'CLASSE' };
+
+export interface ChallengeFromIa {
+  title: string;
+  context: string;
+  format: ChallengeFormat;
+  difficulty: number;
+  fileName: string;
+  code: string;
+  cleanCode: string;
+  origin: 'IA';
+  source: string;
+  sourceId: string;
+  answers: { line: number; category: Category; rule: string; explanation: string }[];
+}
+
+export type Conversion = { ok: true; challenge: ChallengeFromIa } | { ok: false; reason: string };
+
+const clip = (text: string, max: number) => (text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`);
+const unique = (items: string[]) => [...new Set(items)];
+
+/** O enunciado: o contexto da IA 1 sem as seções de assinatura e exemplos. */
+export function statementOf(contexto: string) {
+  return contexto.split(/\n\s*\n(?:Signature|Examples):/)[0].trim();
+}
+
+// Cabeçalhos dos enunciados (CodeNet: "Problem Statement") e a instrução genérica do modo de teste não dizem
+// nada sobre o desafio: o título vem da primeira linha que sobra.
+const NOT_A_TITLE = /^(problem( statement)?|statement|task|description|input|output)\s*:?$|^read the code below/i;
+
+/** "Write a python function to remove duplicates." -> "Remove duplicates"; sem frase útil, usa o fallback. */
+export function titleOf(contexto: string, fallback = 'Desafio gerado') {
+  const firstLine = statementOf(contexto)
+    .split('\n')
+    .map((l) => l.trim())
+    .find((l) => l && !NOT_A_TITLE.test(l));
+  if (!firstLine) return fallback;
+  const action = firstLine.replace(/^write an? (python )?(function|program|script|class)( that| to)?\s+/i, '');
+  const sentence = action.split(/(?<=[.!?])\s/)[0].replace(/[.:]\s*$/, '');
+  return clip(sentence.charAt(0).toUpperCase() + sentence.slice(1), MAX_TITLE);
+}
+
+function tag(tags: string | undefined, name: string) {
+  return tags?.match(new RegExp(`<${name}>(\\S+)`))?.[1];
+}
+
+function formatOf(desafio: DesafioIa): ChallengeFormat {
+  const fromTag = FORMATS[tag(desafio.meta?.tags, 'formato') ?? ''];
+  if (fromTag) return fromTag;
+  if (/^class\s/m.test(desafio.codigo_limpo)) return 'CLASSE';
+  return /^def\s/m.test(desafio.codigo_limpo) ? 'FUNCAO' : 'SCRIPT';
+}
+
+function difficultyOf(desafio: DesafioIa) {
+  const value = Number(tag(desafio.meta?.tags, 'dif'));
+  return Number.isInteger(value) ? Math.min(Math.max(value, 1), MAX_DIFFICULTY) : 1;
+}
+
+function fileNameOf(desafio: DesafioIa) {
+  const name = desafio.codigo_limpo.match(/^(?:def|class)\s+(\w+)/m)?.[1];
+  return clip(`${name ? name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase() : 'main'}.py`, MAX_FILE_NAME);
+}
+
+/** Um item por linha, ou a falha se alguma linha tem mais de uma categoria. */
+function answersByLine(gabarito: ItemGabaritoIa[]): Conversion | ChallengeFromIa['answers'] {
+  const byLine = new Map<number, ItemGabaritoIa[]>();
+  for (const item of gabarito) byLine.set(item.linha, [...(byLine.get(item.linha) ?? []), item]);
+  const answers: ChallengeFromIa['answers'] = [];
+  for (const [line, items] of [...byLine.entries()].sort(([a], [b]) => a - b)) {
+    const categories = unique(items.map((i) => i.categoria));
+    if (categories.length > 1) {
+      return {
+        ok: false,
+        reason: `A linha ${line} tem mais de uma categoria (${categories.join(', ')}); o jogo aceita uma por linha.`,
+      };
+    }
+    if (!CATEGORIES.has(categories[0])) return { ok: false, reason: `Categoria desconhecida: ${categories[0]}.` };
+    answers.push({
+      line,
+      category: categories[0] as Category,
+      rule: clip(unique(items.map((i) => i.regra)).join(', '), MAX_RULE),
+      explanation: clip(unique(items.map((i) => i.explicacao)).join(' '), MAX_EXPLANATION),
+    });
+  }
+  return answers;
+}
+
+export function convertFromIa(desafio: DesafioIa): Conversion {
+  if (!desafio.codigo_exibido?.trim() || !desafio.codigo_limpo?.trim()) {
+    return { ok: false, reason: 'O desafio veio sem código.' };
+  }
+  const answers = answersByLine(desafio.gabarito ?? []);
+  if (!Array.isArray(answers)) return answers;
+  if (answers.length < MIN_LINES || answers.length > MAX_LINES) {
+    return {
+      ok: false,
+      reason: `O gabarito marca ${answers.length} linhas; o jogo aceita de ${MIN_LINES} a ${MAX_LINES} (um problema por linha).`,
+    };
+  }
+  const lines = lineCount(desafio.codigo_exibido);
+  const outside = answers.find((a) => a.line > lines);
+  if (outside) return { ok: false, reason: `A linha ${outside.line} do gabarito não existe no código.` };
+  return {
+    ok: true,
+    challenge: {
+      title: titleOf(desafio.contexto, `Desafio ${fileNameOf(desafio)}`),
+      context: clip(statementOf(desafio.contexto), MAX_CONTEXT),
+      format: formatOf(desafio),
+      difficulty: difficultyOf(desafio),
+      fileName: fileNameOf(desafio),
+      code: desafio.codigo_exibido,
+      cleanCode: desafio.codigo_limpo,
+      origin: 'IA',
+      source: SOURCE_IA,
+      sourceId: desafio.id,
+      answers,
+    },
+  };
+}
