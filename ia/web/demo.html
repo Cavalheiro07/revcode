@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RevCode demo</title>
+<style>
+  :root { --bg: #f7f7f5; --card: #fff; --text: #1d1d1f; --muted: #6b6b70; --line: #e3e3e0;
+          --accent: #2f6fdf; --ok: #1f8a4c; --bad: #c4362d; --miss: #b7791f; --code: #f1f1ee; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #161618; --card: #1f1f22; --text: #ececee; --muted: #9a9aa0; --line: #333338;
+            --accent: #6d9cff; --ok: #4cc27f; --bad: #ff6b60; --miss: #e6b450; --code: #26262a; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  main { max-width: 980px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 16px; margin: 0 0 12px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+  pre { background: var(--code); border-radius: 8px; padding: 12px; overflow-x: auto; margin: 0; font-size: 13px; }
+  .linha { display: block; white-space: pre; } .linha .n { color: var(--muted); user-select: none; display: inline-block; width: 3ch; }
+  .linha.erro { background: color-mix(in srgb, var(--bad) 18%, transparent); }
+  .contexto { white-space: pre-wrap; font-size: 14px; max-height: 260px; overflow: auto; }
+  .caixas { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+  label.caixa { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: flex; gap: 8px; cursor: pointer; }
+  label.caixa small { display: block; color: var(--muted); font-size: 12px; }
+  label.acerto { border-color: var(--ok); } label.falso { border-color: var(--bad); } label.omissao { border-color: var(--miss); border-style: dashed; }
+  button { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 9px 16px; font: inherit; cursor: pointer; }
+  button.sec { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+  .placar { font-size: 20px; font-weight: 600; }
+  .gab li { margin-bottom: 4px; } .gab code { font-size: 12px; color: var(--muted); }
+  .erro-msg { color: var(--bad); } .linha-admin { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+  input { font: inherit; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--text); }
+  details summary { cursor: pointer; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>RevCode: daily code review</h1>
+  <p class="sub">Reference client for the API (<code>api.py</code>). The real front-end is the team's; this page shows the contract working.</p>
+
+  <section class="card" id="jogo"><p>Loading today's challenge…</p></section>
+  <section class="card" id="resultado" hidden></section>
+
+  <details class="card">
+    <summary>Admin (generate, review, schedule)</summary>
+    <div class="linha-admin" style="margin-top:12px">
+      <input id="token" placeholder="X-Admin-Token (empty in local dev)">
+      <button class="sec" onclick="gerar()">Generate 3</button>
+      <button class="sec" onclick="verFila()">Show queue</button>
+    </div>
+    <div id="admin"></div>
+  </details>
+</main>
+<script>
+const API = "/v1";
+let desafio = null;
+const $ = (id) => document.getElementById(id);
+const esc = (t) => t.replace(/[&<>]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;"}[c]));
+
+async function chamar(caminho, metodo = "GET", corpo, admin = false) {
+  const cab = {"Content-Type": "application/json"};
+  if (admin && $("token").value) cab["X-Admin-Token"] = $("token").value;
+  const r = await fetch(API + caminho, {method: metodo, headers: cab, body: corpo ? JSON.stringify(corpo) : undefined});
+  const dados = await r.json();
+  if (!r.ok) throw new Error(dados.erro || r.status);
+  return dados;
+}
+
+function codigoComLinhas(codigo, marcadas = new Set()) {
+  return codigo.split("\n").map((l, i) =>
+    `<span class="linha ${marcadas.has(i + 1) ? "erro" : ""}"><span class="n">${i + 1}</span>${esc(l)}</span>`).join("");
+}
+
+async function carregar() {
+  try {
+    desafio = await chamar("/desafios/hoje");
+  } catch (e) {
+    $("jogo").innerHTML = `<p class="erro-msg">${esc(e.message)}</p><p>Open "Admin" below: generate, approve one and schedule it for today.</p>`;
+    return;
+  }
+  $("jogo").innerHTML = `
+    <h2>Challenge of ${desafio.data}</h2>
+    <div class="contexto">${esc(desafio.contexto)}</div>
+    <h2 style="margin-top:16px">Code</h2><pre>${codigoComLinhas(desafio.codigo)}</pre>
+    <h2 style="margin-top:16px">Which problems does this code have?</h2>
+    <div class="caixas">${desafio.categorias.map((c) => `
+      <label class="caixa" id="cx-${c.chave}"><input type="checkbox" value="${c.chave}">
+        <span>${esc(c.rotulo)}<small>${esc(c.descricao)}</small></span></label>`).join("")}</div>
+    <p><button onclick="responder()">Submit</button></p>`;
+}
+
+async function responder() {
+  const marcadas = [...document.querySelectorAll("#jogo input:checked")].map((c) => c.value);
+  const r = await chamar(`/desafios/${desafio.id}/resposta`, "POST", {marcadas});
+  r.acertos.forEach((c) => $("cx-" + c).classList.add("acerto"));
+  r.falsos_positivos.forEach((c) => $("cx-" + c).classList.add("falso"));
+  r.omissoes.forEach((c) => $("cx-" + c).classList.add("omissao"));
+  const linhas = new Set(r.gabarito.map((g) => g.linha));
+  $("resultado").hidden = false;
+  $("resultado").innerHTML = `
+    <p class="placar">${r.pontos} / ${r.maximo} points ${r.perfeito ? "· perfect!" : ""}</p>
+    <p>Hits: ${r.acertos.join(", ") || "-"} · False alarms: ${r.falsos_positivos.join(", ") || "-"} · Missed: ${r.omissoes.join(", ") || "-"}</p>
+    <h2>Where the problems are</h2><pre>${codigoComLinhas(r.codigo_exibido, linhas)}</pre>
+    <ul class="gab">${r.gabarito.map((g) => `<li>Line ${g.linha}: <b>${g.categoria}</b>, ${esc(g.explicacao)} <code>${g.regra}</code></li>`).join("")}</ul>
+    <h2>Clean version</h2><pre>${codigoComLinhas(r.codigo_limpo)}</pre>`;
+}
+
+async function gerar() {
+  try {
+    await chamar("/admin/gerar", "POST", {quantidade: 3}, true);
+    $("admin").innerHTML = "<p>Generating… the queue updates in a few seconds.</p>";
+    setTimeout(verFila, 1500);
+  } catch (e) { $("admin").innerHTML = `<p class="erro-msg">${esc(e.message)}</p>`; }
+}
+
+async function verFila() {
+  try {
+    const fila = await chamar("/admin/fila", "GET", null, true);
+    const hoje = new Date().toISOString().slice(0, 10);
+    $("admin").innerHTML = fila.length ? fila.map((d) => `
+      <div class="card"><b>${d.id}</b> · ${d.categorias.join(", ")} · ${d.status}
+        <pre style="margin-top:8px">${esc(d.codigo_exibido)}</pre>
+        <p class="linha-admin" style="margin-top:8px">
+          <button onclick="aprovar('${d.id}', '${hoje}')">Approve and schedule for today</button>
+          <button class="sec" onclick="rejeitar('${d.id}')">Reject</button></p></div>`).join("")
+      : "<p>Queue is empty.</p>";
+  } catch (e) { $("admin").innerHTML = `<p class="erro-msg">${esc(e.message)}</p>`; }
+}
+
+async function aprovar(id, data) {
+  try {
+    await chamar(`/admin/desafios/${id}/aprovar`, "POST", {revisor: "demo"}, true);
+    await chamar("/admin/calendario", "POST", {id, data}, true);
+    await carregar(); verFila();
+  } catch (e) { alert(e.message); }
+}
+
+async function rejeitar(id) {
+  await chamar(`/admin/desafios/${id}/rejeitar`, "POST", {revisor: "demo", motivo: "rejected in demo"}, true);
+  verFila();
+}
+
+carregar();
+</script>
+</body>
+</html>
