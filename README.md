@@ -34,7 +34,7 @@ Software, 2026): o que mudou no projeto por causa de arquitetura, SOLID, Clean C
 ## Como rodar
 
 Pré-requisitos: [Docker Desktop](https://www.docker.com/products/docker-desktop/) aberto e Git. Para o gerador de IA
-de verdade, ~6 GB de RAM livres e ~8 GB de disco.
+de verdade, ~6 GB de RAM livres e ~8 GB de disco (sem isso, use o modo de teste abaixo).
 
 ```bash
 git clone https://github.com/Cavalheiro07/revcode.git
@@ -53,7 +53,11 @@ migrations e seed, API, frontend e o serviço das IAs:
 | Jogador de teste | `demo@revcode.dev` / `demo12345` |
 | Administrador de teste | `admin@revcode.dev` / `admin12345` |
 
-Na primeira subida, o serviço das IAs baixa os modelos (~5 GB, uma vez só, sem login).
+Na primeira subida, o serviço das IAs baixa os modelos (~5 GB, uma vez só, sem login). Sem RAM para eles:
+
+```bash
+IA_MODO=teste docker compose -f docker-compose.local.yml up --build
+```
 
 Parar: `docker compose -f docker-compose.local.yml down` (com `-v`, apaga também os bancos e os modelos baixados).
 Rodar cada parte fora do Docker: [backend/README.md](backend/README.md), [frontend/README.md](frontend/README.md) e
