@@ -2,7 +2,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { badRequest, conflict } from '../lib/errors.js';
 import { EmailSchema, NameSchema, PasswordSchema } from '../lib/schemas.js';
-import { checkPassword, hashPassword, isUniqueViolation, publicUser } from './auth.js';
+import { checkPassword, hashPassword, isUniqueViolation, publicUser } from '../lib/users.js';
 
 export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
   const { prisma } = app.deps;

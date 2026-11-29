@@ -16,7 +16,7 @@ import { ymdToDate } from '../lib/dates.js';
 import { badRequest, conflict, forbidden, notFound } from '../lib/errors.js';
 import { evaluate } from '../lib/scoring.js';
 import { CategorySchema, IdParams, lineCount } from '../lib/schemas.js';
-import { isUniqueViolation } from './auth.js';
+import { isUniqueViolation } from '../lib/users.js';
 
 type FullChallenge = Challenge & { answers: ChallengeAnswer[] };
 

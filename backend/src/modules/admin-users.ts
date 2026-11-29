@@ -5,7 +5,7 @@ import { DAILY_SIZE, todayOf } from '../lib/daily.js';
 import { dateToYmd, ymdToDate } from '../lib/dates.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { EmailSchema, IdParams, NameSchema, PageQuery, PasswordSchema } from '../lib/schemas.js';
-import { hashPassword, isUniqueViolation, publicUser } from './auth.js';
+import { hashPassword, isUniqueViolation, publicUser } from '../lib/users.js';
 
 const RoleSchema = z.enum(['USER', 'ADMIN']);
 

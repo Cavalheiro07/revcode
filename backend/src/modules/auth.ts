@@ -1,28 +1,9 @@
 import type { User } from '@prisma/client';
-import bcrypt from 'bcryptjs';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { conflict, unauthorized } from '../lib/errors.js';
 import { EmailSchema, NameSchema, PasswordSchema } from '../lib/schemas.js';
-
-const BCRYPT_ROUNDS = 10;
-
-export function publicUser(user: User) {
-  return {
-    id: user.id,
-    name: user.name,
-    email: user.email,
-    role: user.role,
-    createdAt: user.createdAt.toISOString(),
-  };
-}
-
-export const hashPassword = (password: string) => bcrypt.hash(password, BCRYPT_ROUNDS);
-export const checkPassword = (password: string, hash: string) => bcrypt.compare(password, hash);
-
-export function isUniqueViolation(err: unknown) {
-  return typeof err === 'object' && err !== null && 'code' in err && err.code === 'P2002';
-}
+import { checkPassword, hashPassword, isUniqueViolation, publicUser } from '../lib/users.js';
 
 export const authRoutes: FastifyPluginAsyncZod = async (app) => {
   const { prisma, config } = app.deps;
