@@ -31,6 +31,15 @@ Software, 2026): o que mudou no projeto por causa de arquitetura, SOLID, Clean C
 | [`adrs/`](adrs/) | Registros de decisões de arquitetura |
 | [`diagrams/`](diagrams/) | Fontes dos diagramas (Mermaid) |
 
+## Linters, formatação e testes
+
+| Parte | Ferramenta | Comandos |
+|---|---|---|
+| Backend | ESLint + Prettier, TypeScript, Vitest | `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test` (em `backend/`) |
+| Frontend | ESLint + Prettier | `npm run lint`, `npm run format:check`, `npm run build` (em `frontend/`) |
+
+O workflow [lint.yml](.github/workflows/lint.yml) roda tudo isso em todo PR, e o `main` só aceita merge com ele verde.
+
 ## Como contribuímos
 
 - O `main` é protegido: toda mudança entra por **pull request**, com aprovação de outro integrante e o workflow verde.
