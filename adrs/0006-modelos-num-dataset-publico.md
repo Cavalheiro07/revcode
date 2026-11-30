@@ -2,7 +2,7 @@
 
 - **Status:** substituído pelo [ADR-0007](0007-versao-fixa-dos-modelos.md)
 - **Data:** 2026-11-26
-- **PR que implementou:** {{PR:feat/ia-implantacao}}
+- **PR que implementou:** [#42](https://github.com/Cavalheiro07/revcode/pull/42)
 
 ## Contexto
 

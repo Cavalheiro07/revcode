@@ -2,7 +2,7 @@
 
 - **Status:** aceito; substitui o [ADR-0006](0006-modelos-num-dataset-publico.md)
 - **Data:** 2026-11-27
-- **PR que implementou:** {{PR:feat/versao-modelos}}
+- **PR que implementou:** [#54](https://github.com/Cavalheiro07/revcode/pull/54)
 
 ## Contexto
 
