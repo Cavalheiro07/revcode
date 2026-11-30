@@ -17,8 +17,12 @@
 
 - **A fronteira entre os módulos é só convenção**: nada impede um módulo de usar tabelas de outro pelo Prisma.
 - **Strategy com dois serviços é pouco**: o ganho foi mais de organização e de teste do que de reúso.
-- **A geração continua lenta** (~12 desafios aprovados por hora em CPU), por causa do trade-off de
+- **A geração continua lenta** (2 desafios aprovados em 24 tentativas na primeira geração), por causa do trade-off de
   [qualidade](2-qualidade.md).
+- **O jogo depende do MongoDB**: com ele fora do ar, o desafio do dia responde 500. Ler o plano e o idioma com um valor
+  padrão na falha resolveria.
+- **O trabalho ficou concentrado no fim**: a maior parte dos PRs é de 29 e 30/11, e o rodízio de revisão do ADR-0005 não
+  aconteceu: um integrante fez a maioria das revisões.
 - **O frontend não tem testes**: só lint e build no CI.
 
 ## O que faríamos diferente
