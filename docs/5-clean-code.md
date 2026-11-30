@@ -11,7 +11,7 @@ Constantes e funções dizem o que guardam e o que fazem. A pontuação do jogo:
 export const POINTS = { hit: 10, wrong: -5, missed: 0 } as const;
 ```
 
-[`scoring.ts#L4`](https://github.com/Cavalheiro07/revcode/blob/e3c6c1d6aaae47360ae47470728b521a3d293958/backend/src/lib/scoring.ts#L4)
+[`scoring.ts#L4`](https://github.com/Cavalheiro07/revcode/blob/5a7e023eb2f77211d8d2570656ba83c97eb4b7b6/backend/src/lib/scoring.ts#L4)
 
 ## Funções pequenas, com uma responsabilidade e poucos parâmetros
 
@@ -25,7 +25,7 @@ class HasCode extends ConversionCheck {
 }
 ```
 
-[`ia-conversao.ts#L124-L128`](https://github.com/Cavalheiro07/revcode/blob/e3c6c1d6aaae47360ae47470728b521a3d293958/backend/src/lib/ia-conversao.ts#L124-L128)
+[`ia-conversao.ts#L124-L128`](https://github.com/Cavalheiro07/revcode/blob/5a7e023eb2f77211d8d2570656ba83c97eb4b7b6/backend/src/lib/ia-conversao.ts#L124-L128)
 
 O ESLint limita parâmetros, aninhamento e complexidade:
 
@@ -38,7 +38,7 @@ O ESLint limita parâmetros, aninhamento e complexidade:
       'no-else-return': 'error',
 ```
 
-[`eslint.config.js#L16-L21`](https://github.com/Cavalheiro07/revcode/blob/e3c6c1d6aaae47360ae47470728b521a3d293958/backend/eslint.config.js#L16-L21)
+[`eslint.config.js#L16-L21`](https://github.com/Cavalheiro07/revcode/blob/5a7e023eb2f77211d8d2570656ba83c97eb4b7b6/backend/eslint.config.js#L16-L21)
 
 ## Sem duplicação relevante
 
@@ -58,7 +58,7 @@ export function assertLinesInCode(code: string, lines: number[], errors: LineErr
 }
 ```
 
-[`schemas.ts#L39-L47`](https://github.com/Cavalheiro07/revcode/blob/e3c6c1d6aaae47360ae47470728b521a3d293958/backend/src/lib/schemas.ts#L39-L47)
+[`schemas.ts#L39-L47`](https://github.com/Cavalheiro07/revcode/blob/5a7e023eb2f77211d8d2570656ba83c97eb4b7b6/backend/src/lib/schemas.ts#L39-L47)
 
 ## Baixo acoplamento e alta coesão
 
@@ -71,7 +71,7 @@ export function assertLinesInCode(code: string, lines: number[], errors: LineErr
   const preferences: PreferencesReader = app.deps.preferences;
 ```
 
-[`challenges.ts#L70`](https://github.com/Cavalheiro07/revcode/blob/e3c6c1d6aaae47360ae47470728b521a3d293958/backend/src/modules/challenges.ts#L70)
+[`challenges.ts#L70`](https://github.com/Cavalheiro07/revcode/blob/5a7e023eb2f77211d8d2570656ba83c97eb4b7b6/backend/src/modules/challenges.ts#L70)
 
 ## Comentários só para explicar o porquê
 
@@ -81,7 +81,7 @@ export function assertLinesInCode(code: string, lines: number[], errors: LineErr
  */
 ```
 
-[`ia.ts#L66-L68`](https://github.com/Cavalheiro07/revcode/blob/e3c6c1d6aaae47360ae47470728b521a3d293958/backend/src/lib/ia.ts#L66-L68)
+[`ia.ts#L66-L68`](https://github.com/Cavalheiro07/revcode/blob/5a7e023eb2f77211d8d2570656ba83c97eb4b7b6/backend/src/lib/ia.ts#L66-L68)
 
 O comentário explica por que só as leituras repetem, o que o código sozinho não diz.
 
@@ -101,9 +101,9 @@ export class AppError extends Error {
 }
 ```
 
-[`errors.ts#L1-L9`](https://github.com/Cavalheiro07/revcode/blob/e3c6c1d6aaae47360ae47470728b521a3d293958/backend/src/lib/errors.ts#L1-L9)
+[`errors.ts#L1-L9`](https://github.com/Cavalheiro07/revcode/blob/5a7e023eb2f77211d8d2570656ba83c97eb4b7b6/backend/src/lib/errors.ts#L1-L9)
 
-O tratador fica em [`app.ts#L71`](https://github.com/Cavalheiro07/revcode/blob/e3c6c1d6aaae47360ae47470728b521a3d293958/backend/src/app.ts#L71). No serviço das IAs, o ruff proíbe `except:`
+O tratador fica em [`app.ts#L71`](https://github.com/Cavalheiro07/revcode/blob/5a7e023eb2f77211d8d2570656ba83c97eb4b7b6/backend/src/app.ts#L71). No serviço das IAs, o ruff proíbe `except:`
 genérico e erro silenciado (regras `BLE`, `S110` e `S112`).
 
 ## Code smells removidos
@@ -132,7 +132,14 @@ mágicos, aninhamento):
 select = ["E", "F", "W", "B", "SIM", "RET", "ERA", "PLW", "PLR2004", "BLE", "S110", "S112", "I", "ARG"]
 ```
 
-[`ruff.toml#L7`](https://github.com/Cavalheiro07/revcode/blob/e3c6c1d6aaae47360ae47470728b521a3d293958/ia/ruff.toml#L7)
+[`ruff.toml#L7`](https://github.com/Cavalheiro07/revcode/blob/5a7e023eb2f77211d8d2570656ba83c97eb4b7b6/ia/ruff.toml#L7)
 
 O workflow [`lint.yml`](../.github/workflows/lint.yml) roda tudo em todo PR, e o `main` só aceita merge com ele verde
 ([ADR-0005](../adrs/0005-fluxo-de-contribuicao.md)): o `main` passa sem erro.
+
+## Testes
+
+| Onde | Como rodar | O que cobrem |
+|---|---|---|
+| `backend/test/` (Vitest, 95 testes) | `npm test` em `backend/`, com o PostgreSQL de teste (`docker compose -f backend/docker-compose.yml up -d db`) | Cadastro e login, conta, preferências, desafio diário e troca de dia, pontuação e explicações, métricas, admin de desafios, calendário e usuários, cliente e conversão das IAs, nova tentativa |
+| `ia/tests/` (pytest) | `python -m pytest tests` em `ia/` | As estratégias de origem dos modelos, sem rede |
