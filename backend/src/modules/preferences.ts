@@ -2,7 +2,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { dateToYmd } from '../lib/dates.js';
 import { forbidden } from '../lib/errors.js';
-import { LANGUAGES, PLANS, THEMES } from '../lib/preferences.js';
+import { LANGUAGES, PLANS, THEMES, type PreferencesReader, type PreferencesWriter } from '../lib/preferences.js';
 
 // Aspas, vírgulas e quebras de linha viram um campo CSV válido; "=", "+", "-" e "@" no começo viram texto
 // (evita que a planilha trate o título como fórmula).
@@ -14,13 +14,14 @@ function csvField(value: string | number) {
 
 export const preferencesRoutes: FastifyPluginAsyncZod = async (app) => {
   const { prisma, clock } = app.deps;
-  const store = () => app.deps.preferences;
+  // Lê e escreve, mas não apaga nem fecha o armazenamento: depende só dessas duas interfaces.
+  const store: PreferencesReader & PreferencesWriter = app.deps.preferences;
   const security = [{ bearerAuth: [] }];
 
   app.get(
     '/me/preferences',
     { onRequest: app.authenticate, schema: { tags: ['preferências'], summary: 'Tema e plano da conta', security } },
-    async (request) => store().get(request.currentUser.id),
+    async (request) => store.get(request.currentUser.id),
   );
 
   app.patch(
@@ -39,9 +40,9 @@ export const preferencesRoutes: FastifyPluginAsyncZod = async (app) => {
     async (request) => {
       const { theme, language } = request.body;
       const id = request.currentUser.id;
-      let prefs = await store().get(id);
-      if (theme) prefs = await store().setTheme(id, theme);
-      if (language) prefs = await store().setLanguage(id, language);
+      let prefs = await store.get(id);
+      if (theme) prefs = await store.setTheme(id, theme);
+      if (language) prefs = await store.setLanguage(id, language);
       return prefs;
     },
   );
@@ -57,7 +58,7 @@ export const preferencesRoutes: FastifyPluginAsyncZod = async (app) => {
         body: z.object({ plan: z.enum(PLANS) }),
       },
     },
-    async (request) => store().subscribe(request.currentUser.id, request.body.plan, clock.now()),
+    async (request) => store.subscribe(request.currentUser.id, request.body.plan, clock.now()),
   );
 
   app.delete(
@@ -66,7 +67,7 @@ export const preferencesRoutes: FastifyPluginAsyncZod = async (app) => {
       onRequest: app.authenticate,
       schema: { tags: ['preferências'], summary: 'Cancela o plano premium', security },
     },
-    async (request) => store().cancel(request.currentUser.id),
+    async (request) => store.cancel(request.currentUser.id),
   );
 
   // Benefício premium: o histórico inteiro em CSV.
@@ -77,7 +78,7 @@ export const preferencesRoutes: FastifyPluginAsyncZod = async (app) => {
       schema: { tags: ['preferências'], summary: 'Exporta o histórico em CSV (premium)', security },
     },
     async (request, reply) => {
-      const prefs = await store().get(request.currentUser.id);
+      const prefs = await store.get(request.currentUser.id);
       if (!prefs.premium.active) {
         throw forbidden('PREMIUM_REQUIRED', 'Exportar o histórico é um benefício do plano premium.');
       }
