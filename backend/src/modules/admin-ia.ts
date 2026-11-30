@@ -1,7 +1,6 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { AppError } from '../lib/errors.js';
-import { createIaClient, type IaClient } from '../lib/ia.js';
 import { SOURCE_IA, convertFromIa, toQueued } from '../lib/ia-conversao.js';
 import { IdParams } from '../lib/schemas.js';
 
@@ -10,9 +9,8 @@ const MAX_IMPORT = 100;
 
 // Ponte com o gerador de desafios (serviço das IAs). O que vem de lá entra sempre como rascunho com origem IA:
 // um humano revisa e publica pelo painel de desafios, como qualquer outro.
-export const adminIaRoutes: FastifyPluginAsyncZod<{ ia?: IaClient }> = async (app, options) => {
-  const { prisma, config } = app.deps;
-  const ia = options.ia ?? createIaClient(config);
+export const adminIaRoutes: FastifyPluginAsyncZod = async (app) => {
+  const { prisma, ia } = app.deps;
   const common = { onRequest: app.requireAdmin };
   const security = [{ bearerAuth: [] }];
   const tags = ['admin', 'ia'];
