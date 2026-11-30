@@ -1,5 +1,7 @@
 """Testes das estratégias de origem do baixar_modelos.py (não acessam a rede)."""
 
+import pytest
+
 from baixar_modelos import OrigemHuggingFace, OrigemKaggle, origem_de
 
 KAGGLE = "https://www.kaggle.com/api/v1/datasets/download/dono/modelos/injetora.gguf"
@@ -25,3 +27,12 @@ def test_hugging_face_com_e_sem_prefixo():
 def test_hugging_face_com_revisao():
     url = origem_de("hf:usuario/modelos@v1.0").url("a.gguf")
     assert url == "https://huggingface.co/usuario/modelos/resolve/v1.0/a.gguf"
+
+
+@pytest.mark.parametrize(
+    "texto",
+    ["s3:dono/modelos", "kaggle:modelos", "kaggle:dono/modelos/extra", "kaggle:dono/modelos@ultima", "hf:modelos"],
+)
+def test_origem_invalida_para_antes_de_baixar(texto):
+    with pytest.raises(SystemExit, match="origem inválida"):
+        origem_de(texto)
