@@ -20,7 +20,7 @@ CHECKS.then(new OneCategoryPerLine())
   .then(new LinesInsideCode());
 ```
 
-[`ia-conversao.ts#L168-L172`](https://github.com/Cavalheiro07/revcode/blob/e3c6c1d6aaae47360ae47470728b521a3d293958/backend/src/lib/ia-conversao.ts#L168-L172)
+[`ia-conversao.ts#L168-L172`](https://github.com/Cavalheiro07/revcode/blob/f02249faa692c3233f35dbfbb363c753326e8db2/backend/src/lib/ia-conversao.ts#L168-L172)
 
 Todo desafio importado entra como rascunho, e só um humano publica:
 
@@ -28,10 +28,10 @@ Todo desafio importado entra como rascunho, e só um humano publica:
             data: { ...fields, status: 'DRAFT', answers: { create: answers } },
 ```
 
-[`admin-ia.ts#L151`](https://github.com/Cavalheiro07/revcode/blob/e3c6c1d6aaae47360ae47470728b521a3d293958/backend/src/modules/admin-ia.ts#L151)
+[`admin-ia.ts#L151`](https://github.com/Cavalheiro07/revcode/blob/f02249faa692c3233f35dbfbb363c753326e8db2/backend/src/modules/admin-ia.ts#L151)
 
 **Medida:** nenhum desafio publicado com problema fora do gabarito; nenhum envio duplicado do mesmo jogador
-(garantido pelo banco: [`schema.prisma#L125`](https://github.com/Cavalheiro07/revcode/blob/e3c6c1d6aaae47360ae47470728b521a3d293958/backend/prisma/schema.prisma#L125)).
+(garantido pelo banco: [`schema.prisma#L125`](https://github.com/Cavalheiro07/revcode/blob/f02249faa692c3233f35dbfbb363c753326e8db2/backend/prisma/schema.prisma#L125)).
 
 ## 2. Manutenibilidade: modularidade e testabilidade
 
@@ -55,7 +55,7 @@ export interface AppDeps {
 }
 ```
 
-[`app.ts#L31-L39`](https://github.com/Cavalheiro07/revcode/blob/e3c6c1d6aaae47360ae47470728b521a3d293958/backend/src/app.ts#L31-L39)
+[`app.ts#L31-L39`](https://github.com/Cavalheiro07/revcode/blob/f02249faa692c3233f35dbfbb363c753326e8db2/backend/src/app.ts#L31-L39)
 
 **Medida:** o CI de todo PR roda lint, tipos e os 95 testes do backend em poucos minutos; a refatoração do admin
 ([#49](https://github.com/Cavalheiro07/revcode/pull/49)) mexeu em 4 arquivos e não mudou nenhum teste.
@@ -80,7 +80,10 @@ if (config.MONGO_URL) {
 }
 ```
 
-[`server.ts#L10-L15`](https://github.com/Cavalheiro07/revcode/blob/e3c6c1d6aaae47360ae47470728b521a3d293958/backend/src/server.ts#L10-L15)
+[`server.ts#L10-L15`](https://github.com/Cavalheiro07/revcode/blob/f02249faa692c3233f35dbfbb363c753326e8db2/backend/src/server.ts#L10-L15)
+
+**Medida:** com o serviço das IAs fora do ar, o desafio do dia continua respondendo; uma queda de até ~0,8 s do
+serviço não chega ao admin (testes em [`ia.test.ts#L87`](https://github.com/Cavalheiro07/revcode/blob/f02249faa692c3233f35dbfbb363c753326e8db2/backend/test/ia.test.ts#L87)).
 
 ## Trade-off assumido: adequação funcional acima da eficiência da geração
 
