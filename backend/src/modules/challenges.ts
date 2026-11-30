@@ -11,7 +11,7 @@ import {
   type DailyState,
 } from '../lib/daily.js';
 import { localizeExplanation } from '../lib/explanations.js';
-import type { Language } from '../lib/preferences.js';
+import type { Language, PreferencesReader } from '../lib/preferences.js';
 import { ymdToDate } from '../lib/dates.js';
 import { badRequest, conflict, forbidden, notFound } from '../lib/errors.js';
 import { evaluate } from '../lib/scoring.js';
@@ -60,11 +60,13 @@ function buildResult(
 
 export const challengeRoutes: FastifyPluginAsyncZod = async (app) => {
   const { prisma } = app.deps;
+  // Este módulo só lê as preferências (idioma e plano): depende da leitura, não do armazenamento inteiro.
+  const preferences: PreferencesReader = app.deps.preferences;
   const security = [{ bearerAuth: [] }];
 
   /** Idioma das explicações da pessoa (português até ela escolher outro). */
   async function languageOf(user: User): Promise<Language> {
-    return (await app.deps.preferences.get(user.id)).language ?? 'pt';
+    return (await preferences.get(user.id)).language ?? 'pt';
   }
 
   /** Os desafios de hoje para a pessoa: os do dia e, se for premium, os extras. */
@@ -73,7 +75,7 @@ export const challengeRoutes: FastifyPluginAsyncZod = async (app) => {
   ): Promise<{ today: ReturnType<typeof todayOf>; rows: DailyRow[]; premium: boolean }> {
     const today = todayOf(app);
     const daily = await resolveDaily(prisma, today);
-    const premium = (await app.deps.preferences.get(user.id)).premium.active;
+    const premium = (await preferences.get(user.id)).premium.active;
     if (!premium) return { today, rows: daily, premium };
     const bonus = await resolveBonus(
       prisma,

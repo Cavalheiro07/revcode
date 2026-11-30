@@ -1,4 +1,5 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import type { PreferencesEraser } from '../lib/preferences.js';
 import { z } from 'zod';
 import { badRequest, conflict } from '../lib/errors.js';
 import { EmailSchema, NameSchema, PasswordSchema } from '../lib/schemas.js';
@@ -6,6 +7,8 @@ import { checkPassword, hashPassword, isUniqueViolation, publicUser } from '../l
 
 export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
   const { prisma } = app.deps;
+  // Daqui só sai a limpeza das preferências de quem é excluído.
+  const preferences: PreferencesEraser = app.deps.preferences;
   const security = [{ bearerAuth: [] }];
 
   app.get(
@@ -78,7 +81,7 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
         throw badRequest('INVALID_PASSWORD', 'A senha está incorreta.');
       }
       await prisma.user.delete({ where: { id: request.currentUser.id } });
-      await app.deps.preferences.remove(request.currentUser.id);
+      await preferences.remove(request.currentUser.id);
       return reply.status(204).send();
     },
   );
