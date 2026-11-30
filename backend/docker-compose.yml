@@ -56,7 +56,7 @@ services:
     build: ../ia
     environment:
       IA_MODO: ${IA_MODO:-modelos}
-      IA_MODELOS_REPO: ${IA_MODELOS_REPO:-kaggle:gustavocavalheiro07/revcode-modelos}
+      IA_MODELOS_REPO: ${IA_MODELOS_REPO:-kaggle:gustavocavalheiro07/revcode-modelos@2}
       IA_ADMIN_TOKEN: ${IA_ADMIN_TOKEN:-}
     volumes:
       - ia-modelos:/modelos

@@ -22,7 +22,7 @@ antecedência.
 | Variável | Padrão | Para quê |
 |---|---|---|
 | `IA_MODO` | `modelos` | `modelos`: os 3 modelos de verdade. `teste`: só a API, com desafios prontos do dataset (sem baixar nada, para máquinas com pouca memória) |
-| `IA_MODELOS_REPO` | `kaggle:gustavocavalheiro07/revcode-modelos` | de onde baixar os modelos: `kaggle:dono/nome` ou `hf:usuario/nome` (ver abaixo). Vazio e sem modelos baixados, o contêiner sobe em modo de teste e avisa nos logs |
+| `IA_MODELOS_REPO` | `kaggle:gustavocavalheiro07/revcode-modelos@2` | de onde baixar os modelos: `kaggle:dono/nome[@versão]` ou `hf:usuario/nome[@revisão]` (ver abaixo). Vazio e sem modelos baixados, o contêiner sobe em modo de teste e avisa nos logs |
 | `IA_ADMIN_TOKEN` | vazio | token das rotas de administração; o mesmo do backend |
 
 Fora do Docker (Python 3.10+):
@@ -31,7 +31,7 @@ Fora do Docker (Python 3.10+):
 cd ia
 pip install -r requirements.txt
 python api.py --mock --datasets dados                   # modo de teste, porta 8000
-python baixar_modelos.py --origem kaggle:gustavocavalheiro07/revcode-modelos --destino modelos
+python baixar_modelos.py --origem kaggle:gustavocavalheiro07/revcode-modelos@2 --destino modelos
 python subir.py --modelos modelos --llama-server <caminho do llama-server> --dados-treino dados
 ```
 
@@ -49,27 +49,29 @@ no dataset. Para usar outra cópia, defina `IA_DADOS_REPO`.
 
 Os modelos (3 arquivos `.gguf` de ~1,6 GB) não cabem no git. Eles ficam no dataset **público** do Kaggle
 [`gustavocavalheiro07/revcode-modelos`](https://www.kaggle.com/datasets/gustavocavalheiro07/revcode-modelos), de onde
-o contêiner baixa **sem login nem conta** (é o padrão de `IA_MODELOS_REPO` no `docker-compose.yml`).
+o contêiner baixa **sem login nem conta**.
 
-| Modelo | Arquivo | Origem |
-|---|---|---|
-| IA 1: contexto | `contexto.gguf` | treino v3 (notebook `revcode-gguf` no Kaggle) |
-| IA 2: solução | `solucao.gguf` | treino v3 |
-| IA 3: injetora | `injetora.gguf` | a versão "sem ruído", a que melhor avaliou |
+| Versão do dataset | Data | Contexto e solução | Injetora |
+|---|---|---|---|
+| 1 | 19/10/2026 | treino v3 | a "sem ruído" (65,3% de acerto exato na validação) |
+| **2** (em uso) | 20/11/2026 | treino v3 (iguais à versão 1) | treinada com o dataset de 20/10 (68,2% na mesma validação) |
 
-`IA_MODELOS_REPO` aceita `kaggle:dono/nome` (dataset público do Kaggle) ou `hf:usuario/nome` (repositório público de
-modelos do Hugging Face), para quem quiser usar outra cópia. Os arquivos precisam ter os três nomes acima.
+A versão usada fica fixada em `IA_MODELOS_REPO` (`...revcode-modelos@2`, ver o
+[ADR-0007](../adrs/0007-versao-fixa-dos-modelos.md)). A origem aceita `kaggle:dono/nome[@número]` ou
+`hf:usuario/nome[@revisão]`; os arquivos precisam se chamar `contexto.gguf`, `solucao.gguf` e `injetora.gguf`.
 
-**Trocar um modelo** (um treino que avaliou melhor) é com quem tem login no Kaggle e acesso ao dataset: o login é o
-`kaggle.json` (ou `KAGGLE_API_TOKEN`) gerado em https://www.kaggle.com/settings, pessoal, nunca no repositório nem no
-`.env`. Numa pasta com os 3 `.gguf` e o `dataset-metadata.json` do dataset (`kaggle datasets metadata -p . gustavocavalheiro07/revcode-modelos`):
+**Trocar um modelo** é com quem tem login no Kaggle e acesso ao dataset (o `kaggle.json` de
+https://www.kaggle.com/settings, pessoal, nunca no repositório). Numa pasta com os 3 `.gguf` e o
+`dataset-metadata.json` do dataset:
 
 ```bash
 kaggle datasets version -p . -m "injetora nova"
-python baixar_modelos.py --origem kaggle:gustavocavalheiro07/revcode-modelos --destino /tmp/teste-modelos
+python baixar_modelos.py --origem kaggle:gustavocavalheiro07/revcode-modelos@3 --destino /tmp/teste-modelos
 ```
 
-Quem já tinha baixado precisa apagar o volume (`docker volume rm backend_ia-modelos`) para baixar a versão nova.
+Depois, um PR troca `@2` por `@3` em `IA_MODELOS_REPO` (nos dois `docker-compose`) e acrescenta a linha na tabela.
+Não é preciso apagar volume: o contêiner grava de onde baixou (`/modelos/.origem`) e baixa de novo quando a origem
+muda.
 
 ## O que tem aqui
 
@@ -80,8 +82,7 @@ Quem já tinha baixado precisa apagar o volume (`docker volume rm backend_ia-mod
 | `gerar.py` | o pipeline IA 1 → IA 2 → IA 3 → auditor |
 | `validar.py`, `common.py`, `fontes.py` | o auditor: categorias, gabarito, execução limitada dos exemplos |
 | `avaliar.py`, `exportar.py`, `treinar.py` | o que o gerador reaproveita do treino (formato das conversas, instruções de cada IA) |
-| `baixar_modelos.py` | baixa os modelos (Kaggle ou Hugging Face, sem login), retomando downloads interrompidos |
-| `dados/` | enunciados de treino (o gerador sorteia as características deles e descarta cópias) e uma amostra do teste para o modo `teste` |
+| `baixar_modelos.py` | baixa os modelos e os dados de exemplo (Kaggle ou Hugging Face, sem login) na versão fixada, retomando downloads interrompidos |
 
 Este é o subconjunto de produção do repositório `revcode_datasets`, onde ficam os datasets, o treino e os testes.
 Mudanças no gerador ou no auditor devem ser feitas lá e copiadas para cá.

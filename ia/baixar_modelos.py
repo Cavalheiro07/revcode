@@ -1,11 +1,16 @@
 """Baixa os 3 modelos treinados (GGUF), ou outros arquivos de um dataset público, se ainda não estiverem na
 pasta.
 
-    python baixar_modelos.py --origem kaggle:gustavocavalheiro07/revcode-modelos --destino modelos
+    python baixar_modelos.py --origem kaggle:gustavocavalheiro07/revcode-modelos@2 --destino modelos
     python baixar_modelos.py --origem hf:usuario/revcode-modelos --destino modelos
 
 A origem é um dataset público do Kaggle (kaggle:dono/nome) ou um repositório de modelos público do Hugging Face
-(hf:usuario/nome; sem prefixo também vale Hugging Face). Os dois baixam sem login.
+(hf:usuario/nome; sem prefixo também vale Hugging Face). Os dois baixam sem login. O sufixo @versao fixa a
+versão (no Kaggle, o número da versão do dataset; no Hugging Face, um commit, tag ou branch): sem ele, vale a
+mais recente.
+
+A origem baixada fica gravada em <destino>/.origem. Se ela mudar (por exemplo, a versão fixada no docker compose
+passou de @2 para @3), os arquivos são baixados de novo; com a mesma origem, os arquivos completos são mantidos.
 
 Só com a biblioteca padrão. Retoma downloads interrompidos (cabeçalho Range) e confere o tamanho de cada arquivo
 com o total que o servidor informa: um arquivo pela metade nunca é tratado como pronto.
@@ -23,10 +28,13 @@ import urllib.request
 from pathlib import Path
 
 MODELOS = ("contexto.gguf", "solucao.gguf", "injetora.gguf")
+ARQUIVO_ORIGEM = ".origem"
 URLS = {
     "kaggle": "https://www.kaggle.com/api/v1/datasets/download/{repo}/{arquivo}",
-    "hf": "https://huggingface.co/{repo}/resolve/main/{arquivo}",
+    "hf": "https://huggingface.co/{repo}/resolve/{versao}/{arquivo}",
 }
+VERSAO_KAGGLE = "?datasetVersionNumber={versao}"
+VERSAO_PADRAO_HF = "main"
 TENTATIVAS = 20
 ESPERA = 5  # segundos entre tentativas
 BLOCO = 1 << 20
@@ -37,9 +45,13 @@ CONTENT_RANGE_RE = re.compile(r"bytes \d+-\d+/(\d+)")
 
 def url_de(origem: str, arquivo: str) -> str:
     servico, _, repo = origem.partition(":") if ":" in origem else ("hf", "", origem)
-    if servico not in URLS or repo.count("/") != 1:
-        raise SystemExit(f"origem inválida: {origem!r} (use kaggle:dono/nome ou hf:usuario/nome)")
-    return URLS[servico].format(repo=repo, arquivo=arquivo)
+    repo, _, versao = repo.partition("@")
+    if servico not in URLS or repo.count("/") != 1 or (servico == "kaggle" and versao and not versao.isdigit()):
+        raise SystemExit(f"origem inválida: {origem!r} (use kaggle:dono/nome[@número] ou hf:usuario/nome[@revisão])")
+    if servico == "kaggle":
+        sufixo = VERSAO_KAGGLE.format(versao=versao) if versao else ""
+        return URLS["kaggle"].format(repo=repo, arquivo=arquivo) + sufixo
+    return URLS["hf"].format(repo=repo, arquivo=arquivo, versao=versao or VERSAO_PADRAO_HF)
 
 
 def tamanho_remoto(url: str) -> int:
@@ -100,8 +112,19 @@ def main() -> None:
         raise SystemExit("informe a origem dos modelos (--origem ou IA_MODELOS_REPO)")
     destino = Path(args.destino)
     destino.mkdir(parents=True, exist_ok=True)
-    for arquivo in args.arquivos.split(","):
+    arquivos = args.arquivos.split(",")
+    registro = destino / ARQUIVO_ORIGEM
+    anterior = registro.read_text(encoding="utf-8").strip() if registro.exists() else ""
+    if anterior != args.origem:
+        # Outra origem ou versão: os arquivos daqui podem ser de outro modelo, mesmo com o mesmo tamanho.
+        print(f"origem: {anterior or '(nenhuma)'} -> {args.origem}", flush=True)
+        registro.unlink(missing_ok=True)
+        for arquivo in arquivos:
+            (destino / arquivo).unlink(missing_ok=True)
+            (destino / f"{arquivo}.parcial").unlink(missing_ok=True)
+    for arquivo in arquivos:
         baixar(args.origem, arquivo, destino)
+    registro.write_text(args.origem + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
