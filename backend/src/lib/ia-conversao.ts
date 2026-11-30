@@ -94,45 +94,103 @@ function fileNameOf(desafio: DesafioIa) {
   return clip(`${name ? name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase() : 'main'}.py`, MAX_FILE_NAME);
 }
 
-/** Um item por linha, ou a falha se alguma linha tem mais de uma categoria. */
-function answersByLine(gabarito: ItemGabaritoIa[]): Conversion | ChallengeFromIa['answers'] {
+/** O desafio sendo conferido e os itens do gabarito agrupados por linha, em ordem. */
+interface Review {
+  desafio: DesafioIa;
+  byLine: [number, ItemGabaritoIa[]][];
+}
+
+/**
+ * Chain of Responsibility: cada verificação confere uma regra do jogo e, se ela passa, entrega o desafio para a
+ * próxima. A primeira que falha devolve o motivo, que aparece na fila do admin. Uma regra nova é uma classe nova
+ * encaixada na corrente, sem mexer nas outras nem na conversão.
+ */
+abstract class ConversionCheck {
+  private next: ConversionCheck | null = null;
+
+  /** Liga a próxima verificação e a devolve, para encadear: a.then(b).then(c). */
+  then(next: ConversionCheck): ConversionCheck {
+    this.next = next;
+    return next;
+  }
+
+  check(review: Review): string | null {
+    return this.problem(review) ?? this.next?.check(review) ?? null;
+  }
+
+  protected abstract problem(review: Review): string | null;
+}
+
+class HasCode extends ConversionCheck {
+  protected problem({ desafio }: Review) {
+    return desafio.codigo_exibido?.trim() && desafio.codigo_limpo?.trim() ? null : 'O desafio veio sem código.';
+  }
+}
+
+/** Escolher uma das categorias de uma linha deixaria a outra fora do gabarito e puniria quem a marcasse. */
+class OneCategoryPerLine extends ConversionCheck {
+  protected problem({ byLine }: Review) {
+    for (const [line, items] of byLine) {
+      const categories = unique(items.map((i) => i.categoria));
+      if (categories.length > 1) {
+        return `A linha ${line} tem mais de uma categoria (${categories.join(', ')}); o jogo aceita uma por linha.`;
+      }
+    }
+    return null;
+  }
+}
+
+class KnownCategories extends ConversionCheck {
+  protected problem({ byLine }: Review) {
+    const unknown = byLine.map(([, items]) => items[0].categoria).find((c) => !CATEGORIES.has(c));
+    return unknown ? `Categoria desconhecida: ${unknown}.` : null;
+  }
+}
+
+class LineCountInRange extends ConversionCheck {
+  protected problem({ byLine }: Review) {
+    const count = byLine.length;
+    return count < MIN_LINES || count > MAX_LINES
+      ? `O gabarito marca ${count} linhas; o jogo aceita de ${MIN_LINES} a ${MAX_LINES} (um problema por linha).`
+      : null;
+  }
+}
+
+class LinesInsideCode extends ConversionCheck {
+  protected problem({ desafio, byLine }: Review) {
+    const lines = lineCount(desafio.codigo_exibido);
+    const outside = byLine.find(([line]) => line > lines);
+    return outside ? `A linha ${outside[0]} do gabarito não existe no código.` : null;
+  }
+}
+
+/** A corrente na ordem em que as regras são conferidas (as baratas e as que explicam melhor primeiro). */
+const CHECKS = new HasCode();
+CHECKS.then(new OneCategoryPerLine())
+  .then(new KnownCategories())
+  .then(new LineCountInRange())
+  .then(new LinesInsideCode());
+
+function groupByLine(gabarito: ItemGabaritoIa[]): [number, ItemGabaritoIa[]][] {
   const byLine = new Map<number, ItemGabaritoIa[]>();
   for (const item of gabarito) byLine.set(item.linha, [...(byLine.get(item.linha) ?? []), item]);
-  const answers: ChallengeFromIa['answers'] = [];
-  for (const [line, items] of [...byLine.entries()].sort(([a], [b]) => a - b)) {
-    const categories = unique(items.map((i) => i.categoria));
-    if (categories.length > 1) {
-      return {
-        ok: false,
-        reason: `A linha ${line} tem mais de uma categoria (${categories.join(', ')}); o jogo aceita uma por linha.`,
-      };
-    }
-    if (!CATEGORIES.has(categories[0])) return { ok: false, reason: `Categoria desconhecida: ${categories[0]}.` };
-    answers.push({
-      line,
-      category: categories[0] as Category,
-      rule: clip(unique(items.map((i) => i.regra)).join(', '), MAX_RULE),
-      explanation: clip(unique(items.map((i) => i.explicacao)).join(' '), MAX_EXPLANATION),
-    });
-  }
-  return answers;
+  return [...byLine.entries()].sort(([a], [b]) => a - b);
+}
+
+/** Um item por linha (os itens da mesma linha e categoria viram um só). Só roda depois da corrente passar. */
+function toAnswers(byLine: [number, ItemGabaritoIa[]][]): ChallengeFromIa['answers'] {
+  return byLine.map(([line, items]) => ({
+    line,
+    category: items[0].categoria as Category,
+    rule: clip(unique(items.map((i) => i.regra)).join(', '), MAX_RULE),
+    explanation: clip(unique(items.map((i) => i.explicacao)).join(' '), MAX_EXPLANATION),
+  }));
 }
 
 export function convertFromIa(desafio: DesafioIa): Conversion {
-  if (!desafio.codigo_exibido?.trim() || !desafio.codigo_limpo?.trim()) {
-    return { ok: false, reason: 'O desafio veio sem código.' };
-  }
-  const answers = answersByLine(desafio.gabarito ?? []);
-  if (!Array.isArray(answers)) return answers;
-  if (answers.length < MIN_LINES || answers.length > MAX_LINES) {
-    return {
-      ok: false,
-      reason: `O gabarito marca ${answers.length} linhas; o jogo aceita de ${MIN_LINES} a ${MAX_LINES} (um problema por linha).`,
-    };
-  }
-  const lines = lineCount(desafio.codigo_exibido);
-  const outside = answers.find((a) => a.line > lines);
-  if (outside) return { ok: false, reason: `A linha ${outside.line} do gabarito não existe no código.` };
+  const review: Review = { desafio, byLine: groupByLine(desafio.gabarito ?? []) };
+  const reason = CHECKS.check(review);
+  if (reason) return { ok: false, reason };
   return {
     ok: true,
     challenge: {
@@ -146,7 +204,7 @@ export function convertFromIa(desafio: DesafioIa): Conversion {
       origin: 'IA',
       source: SOURCE_IA,
       sourceId: desafio.id,
-      answers,
+      answers: toAnswers(review.byLine),
     },
   };
 }
