@@ -12,6 +12,8 @@ import Overview from './pages/admin/Overview.jsx';
 import Challenges from './pages/admin/Challenges.jsx';
 import ChallengeEdit from './pages/admin/ChallengeEdit.jsx';
 import ChallengeImport from './pages/admin/ChallengeImport.jsx';
+import IaGenerator from './pages/admin/IaGenerator.jsx';
+import IaReview from './pages/admin/IaReview.jsx';
 import Calendar from './pages/admin/Calendar.jsx';
 import Users from './pages/admin/Users.jsx';
 import UserDetail from './pages/admin/UserDetail.jsx';
@@ -89,6 +91,8 @@ export default function App() {
           <Route path="desafios" element={<Challenges />} />
           <Route path="desafios/novo" element={<ChallengeEdit />} />
           <Route path="desafios/importar" element={<ChallengeImport />} />
+          <Route path="ia" element={<IaGenerator />} />
+          <Route path="ia/revisao" element={<IaReview />} />
           <Route path="desafios/:id" element={<ChallengeEdit />} />
           <Route path="calendario" element={<Calendar />} />
           <Route path="usuarios" element={<Users />} />
