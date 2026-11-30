@@ -25,20 +25,19 @@ class HasCode extends ConversionCheck {
 }
 ```
 
-[`ia-conversao.ts#L124-L128`](https://github.com/Cavalheiro07/revcode/blob/5a7e023eb2f77211d8d2570656ba83c97eb4b7b6/backend/src/lib/ia-conversao.ts#L124-L128)
+[`ia-conversao.ts#L124-L128`](https://github.com/Cavalheiro07/revcode/blob/d6d5cb891448654203c6139ac7528161536219c9/backend/src/lib/ia-conversao.ts#L124-L128)
 
-O ESLint limita parâmetros, aninhamento e complexidade:
+O ESLint limita parâmetros, aninhamento e complexidade, todos como erro:
 
 ```js
       'max-params': ['error', 4],
       'max-depth': ['error', 3],
-      complexity: ['warn', 12],
-      'no-magic-numbers': 'off',
+      complexity: ['error', 12],
       eqeqeq: ['error', 'always'],
       'no-else-return': 'error',
 ```
 
-[`eslint.config.js#L16-L21`](https://github.com/Cavalheiro07/revcode/blob/5a7e023eb2f77211d8d2570656ba83c97eb4b7b6/backend/eslint.config.js#L16-L21)
+[`eslint.config.js#L16-L20`](https://github.com/Cavalheiro07/revcode/blob/00bc3ebafeded8712f6f0d2c77c47803f83ce1bc/backend/eslint.config.js#L16-L20)
 
 ## Sem duplicação relevante
 
@@ -76,12 +75,13 @@ export function assertLinesInCode(code: string, lines: number[], errors: LineErr
 ## Comentários só para explicar o porquê
 
 ```ts
+/**
  * Esperas antes de cada nova tentativa (ms). Só as leituras (GET) tentam de novo: repetir um POST poderia gerar
  * desafios duas vezes. Uma falha passageira (o serviço reiniciando, a rede piscando) não chega ao admin.
  */
 ```
 
-[`ia.ts#L66-L68`](https://github.com/Cavalheiro07/revcode/blob/5a7e023eb2f77211d8d2570656ba83c97eb4b7b6/backend/src/lib/ia.ts#L66-L68)
+[`ia.ts#L65-L68`](https://github.com/Cavalheiro07/revcode/blob/76523a78c85aca57763c97f067bafae873831d69/backend/src/lib/ia.ts#L65-L68)
 
 O comentário explica por que só as leituras repetem, o que o código sozinho não diz.
 
@@ -103,7 +103,7 @@ export class AppError extends Error {
 
 [`errors.ts#L1-L9`](https://github.com/Cavalheiro07/revcode/blob/5a7e023eb2f77211d8d2570656ba83c97eb4b7b6/backend/src/lib/errors.ts#L1-L9)
 
-O tratador fica em [`app.ts#L71`](https://github.com/Cavalheiro07/revcode/blob/5a7e023eb2f77211d8d2570656ba83c97eb4b7b6/backend/src/app.ts#L71). No serviço das IAs, o ruff proíbe `except:`
+O tratador fica em [`app.ts#L71`](https://github.com/Cavalheiro07/revcode/blob/d6d5cb891448654203c6139ac7528161536219c9/backend/src/app.ts#L71). No serviço das IAs, o ruff proíbe `except:`
 genérico e erro silenciado (regras `BLE`, `S110` e `S112`).
 
 ## Code smells removidos
@@ -135,11 +135,14 @@ select = ["E", "F", "W", "B", "SIM", "RET", "ERA", "PLW", "PLR2004", "BLE", "S11
 [`ruff.toml#L7`](https://github.com/Cavalheiro07/revcode/blob/5a7e023eb2f77211d8d2570656ba83c97eb4b7b6/ia/ruff.toml#L7)
 
 O workflow [`lint.yml`](../.github/workflows/lint.yml) roda tudo em todo PR, e o `main` só aceita merge com ele verde
-([ADR-0005](../adrs/0005-fluxo-de-contribuicao.md)): o `main` passa sem erro.
+([ADR-0005](../adrs/0005-fluxo-de-contribuicao.md)): o `main` passa sem erro e sem aviso.
+
+**Limite conhecido:** o ESLint não limita o tamanho das funções. Os plugins de rotas são longos (o de `admin-challenges.ts`
+passa de 180 linhas) porque reúnem as rotas de uma funcionalidade, e `gerar_desafio`, em `ia/gerar.py`, tem 7 parâmetros.
 
 ## Testes
 
 | Onde | Como rodar | O que cobrem |
 |---|---|---|
-| `backend/test/` (Vitest, 95 testes) | `npm test` em `backend/`, com o PostgreSQL de teste (`docker compose -f backend/docker-compose.yml up -d db`) | Cadastro e login, conta, preferências, desafio diário e troca de dia, pontuação e explicações, métricas, admin de desafios, calendário e usuários, cliente e conversão das IAs, nova tentativa |
-| `ia/tests/` (pytest) | `python -m pytest tests` em `ia/` | As estratégias de origem dos modelos, sem rede |
+| `backend/test/` (Vitest) | `npm test` em `backend/`, com o PostgreSQL de teste (`docker compose -f backend/docker-compose.yml up -d db`) | Cadastro e login, conta, preferências, desafio diário e troca de dia, pontuação e explicações, métricas, admin de desafios, calendário e usuários, cliente e conversão das IAs, nova tentativa |
+| `ia/tests/` (pytest) | `python -m pytest tests` em `ia/` | As estratégias de origem dos modelos e as regras do auditor e dos leitores, sem rede |
