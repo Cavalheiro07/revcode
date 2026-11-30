@@ -100,6 +100,11 @@ interface Review {
   byLine: [number, ItemGabaritoIa[]][];
 }
 
+/**
+ * Chain of Responsibility: cada verificação confere uma regra do jogo e, se ela passa, entrega o desafio para a
+ * próxima. A primeira que falha devolve o motivo, que aparece na fila do admin. Uma regra nova é uma classe nova
+ * encaixada na corrente, sem mexer nas outras nem na conversão.
+ */
 abstract class ConversionCheck {
   private next: ConversionCheck | null = null;
 
