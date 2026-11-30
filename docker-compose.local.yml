@@ -13,6 +13,7 @@
 #
 # Sem RAM para os modelos (~6 GB livres)? Use os desafios prontos, sem baixar nada:
 #   IA_MODO=teste docker compose -f docker-compose.local.yml up --build
+#   Windows (PowerShell): $env:IA_MODO='teste'; docker compose -f docker-compose.local.yml up --build
 name: revcode
 
 services:
