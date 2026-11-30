@@ -13,6 +13,7 @@
 #
 # Sem RAM para os modelos (~6 GB livres)? Use os desafios prontos, sem baixar nada:
 #   IA_MODO=teste docker compose -f docker-compose.local.yml up --build
+#   Windows (PowerShell): $env:IA_MODO='teste'; docker compose -f docker-compose.local.yml up --build
 name: revcode
 
 services:
@@ -110,6 +111,13 @@ services:
     volumes:
       - ./frontend:/app
       - frontend-node-modules:/app/node_modules
+    # A primeira subida instala as dependências antes do Vite responder.
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5173/"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
     depends_on:
       api:
         condition: service_healthy
