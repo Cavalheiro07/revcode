@@ -43,6 +43,8 @@ SECAO_EXEMPLOS = "\nExamples:\n"
 PREFIXO_ASSERT = "assert "
 EXEMPLO_IO_RE = re.compile(r"Input:\n(.*?)\nOutput:\n(.*?)(?=\nInput:\n|\Z)", re.S)
 MIN_CATEGORIAS, MAX_CATEGORIAS = 3, 6  # regra de negócio 2
+# O jogo marca um problema por linha, de 3 a 6 linhas (backend/src/lib/ia-conversao.ts).
+MIN_LINHAS, MAX_LINHAS = 3, 6
 # Consenso dos exemplos: quantas soluções independentes precisam dar as mesmas saídas.
 MIN_CONCORDANCIA = 2
 # Com saídas todas iguais em pelo menos tantos exemplos, uma constante passaria (exemplos_triviais).
@@ -242,6 +244,18 @@ def _conferir_gabarito(declaradas: set[str], achados) -> str:
         return f"declarado_diferente_do_encontrado: nao_declarado={faltando} inexistente={sobrando}"
     if not MIN_CATEGORIAS <= len(encontradas) <= MAX_CATEGORIAS:
         return f"fora_da_faixa: {len(encontradas)} categorias"
+    return _conferir_linhas(achados)
+
+
+def _conferir_linhas(achados) -> str:
+    """O gabarito do jogo tem uma categoria por linha e de 3 a 6 linhas: o que não cabe seria recusado na importação."""
+    por_linha: dict[int, set[str]] = {}
+    for achado in confirmados(achados):
+        por_linha.setdefault(achado.linha, set()).add(achado.categoria)
+    if any(len(categorias) > 1 for categorias in por_linha.values()):
+        return "linha_com_duas_categorias"
+    if not MIN_LINHAS <= len(por_linha) <= MAX_LINHAS:
+        return f"fora_da_faixa_de_linhas: {len(por_linha)} linhas"
     return ""
 
 

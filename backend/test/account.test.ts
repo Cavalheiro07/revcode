@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { registerUser, setupTestApp } from './helpers.js';
+import { registerAdmin, registerUser, setupTestApp } from './helpers.js';
 
 const ctx = setupTestApp();
 
@@ -41,7 +41,17 @@ describe('conta', () => {
       headers: u.auth,
       payload: { currentPassword: 'senha-antiga-1', newPassword: 'senha-nova-123' },
     });
-    expect(ok.statusCode).toBe(204);
+    expect(ok.statusCode).toBe(200);
+
+    // o token antigo deixa de valer (outros aparelhos saem); o novo, devolvido na troca, continua valendo
+    const oldToken = await ctx.app.inject({ method: 'GET', url: '/api/me', headers: u.auth });
+    expect(oldToken.statusCode).toBe(401);
+    const newToken = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/me',
+      headers: { authorization: `Bearer ${ok.json().token}` },
+    });
+    expect(newToken.statusCode).toBe(200);
 
     const oldLogin = await ctx.app.inject({
       method: 'POST',
@@ -83,5 +93,26 @@ describe('conta', () => {
       payload: { email: u.email, password: u.password },
     });
     expect(login.statusCode).toBe(401);
+  });
+
+  it('não deixa o único administrador excluir a própria conta', async () => {
+    const admin = await registerAdmin(ctx.app);
+    const sozinho = await ctx.app.inject({
+      method: 'DELETE',
+      url: '/api/me',
+      headers: admin.auth,
+      payload: { password: admin.password },
+    });
+    expect(sozinho.statusCode).toBe(409);
+    expect(sozinho.json().error.code).toBe('LAST_ADMIN');
+
+    await registerAdmin(ctx.app);
+    const comOutro = await ctx.app.inject({
+      method: 'DELETE',
+      url: '/api/me',
+      headers: admin.auth,
+      payload: { password: admin.password },
+    });
+    expect(comOutro.statusCode).toBe(204);
   });
 });

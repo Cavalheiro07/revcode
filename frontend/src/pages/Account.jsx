@@ -65,6 +65,7 @@ function ProfileForm() {
 
 function PasswordForm() {
   const t = useT();
+  const { start } = useAuth();
   const [currentPassword, setCurrent] = useState('');
   const [newPassword, setNew] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -74,8 +75,9 @@ function PasswordForm() {
     e.preventDefault();
     if (newPassword.length < 8) return form.fail(t('A nova senha precisa ter pelo menos 8 caracteres.'));
     if (newPassword !== confirm) return form.fail(t('A confirmação não bate com a nova senha.'));
+    // A troca invalida os tokens antigos (os outros aparelhos saem); este continua com o token novo.
     const ok = await form.run(
-      () => api('/me/password', { method: 'PUT', body: { currentPassword, newPassword } }),
+      async () => start(await api('/me/password', { method: 'PUT', body: { currentPassword, newPassword } })),
       t('Senha alterada.'),
     );
     if (ok) {
