@@ -12,11 +12,10 @@ export default tseslint.config(
   {
     languageOptions: { globals: globals.node },
     rules: {
-      // Clean Code: funções pequenas, poucos parâmetros, pouco aninhamento, sem números soltos.
+      // Clean Code: funções pequenas, poucos parâmetros, pouco aninhamento e baixa complexidade.
       'max-params': ['error', 4],
       'max-depth': ['error', 3],
-      complexity: ['warn', 12],
-      'no-magic-numbers': 'off',
+      complexity: ['error', 12],
       eqeqeq: ['error', 'always'],
       'no-else-return': 'error',
       'prefer-const': 'error',
