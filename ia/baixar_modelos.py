@@ -25,15 +25,11 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from abc import ABC, abstractmethod
 from pathlib import Path
 
 MODELOS = ("contexto.gguf", "solucao.gguf", "injetora.gguf")
 ARQUIVO_ORIGEM = ".origem"
-URLS = {
-    "kaggle": "https://www.kaggle.com/api/v1/datasets/download/{repo}/{arquivo}",
-    "hf": "https://huggingface.co/{repo}/resolve/{versao}/{arquivo}",
-}
-VERSAO_KAGGLE = "?datasetVersionNumber={versao}"
 VERSAO_PADRAO_HF = "main"
 TENTATIVAS = 20
 ESPERA = 5  # segundos entre tentativas
@@ -41,17 +37,64 @@ BLOCO = 1 << 20
 TIMEOUT = 60
 HTTP_PARCIAL = 206
 CONTENT_RANGE_RE = re.compile(r"bytes \d+-\d+/(\d+)")
+FORMATO_ORIGEM = "kaggle:dono/nome[@número] ou hf:usuario/nome[@revisão]"
 
 
-def url_de(origem: str, arquivo: str) -> str:
-    servico, _, repo = origem.partition(":") if ":" in origem else ("hf", "", origem)
+class Origem(ABC):
+    """Estratégia de download: cada serviço sabe montar a URL de um arquivo numa versão (padrão Strategy).
+
+    O resto do download (tamanho remoto, retomada, conferência) não depende do serviço.
+    """
+
+    def __init__(self, repo: str, versao: str) -> None:
+        if repo.count("/") != 1:
+            raise ValueError(f"repositório inválido: {repo!r} (use dono/nome)")
+        self.repo = repo
+        self.versao = versao
+
+    @abstractmethod
+    def url(self, arquivo: str) -> str:
+        """URL pública de download do arquivo, sem login."""
+
+
+class OrigemKaggle(Origem):
+    """Dataset público do Kaggle. A versão é o número da versão do dataset; sem ela, vale a mais recente."""
+
+    URL = "https://www.kaggle.com/api/v1/datasets/download/{repo}/{arquivo}"
+    SUFIXO_VERSAO = "?datasetVersionNumber={versao}"
+
+    def __init__(self, repo: str, versao: str) -> None:
+        if versao and not versao.isdigit():
+            raise ValueError(f"versão do Kaggle inválida: {versao!r} (use o número da versão)")
+        super().__init__(repo, versao)
+
+    def url(self, arquivo: str) -> str:
+        sufixo = self.SUFIXO_VERSAO.format(versao=self.versao) if self.versao else ""
+        return self.URL.format(repo=self.repo, arquivo=arquivo) + sufixo
+
+
+class OrigemHuggingFace(Origem):
+    """Repositório de modelos público do Hugging Face. A versão é um commit, tag ou branch (padrão: main)."""
+
+    URL = "https://huggingface.co/{repo}/resolve/{versao}/{arquivo}"
+
+    def url(self, arquivo: str) -> str:
+        return self.URL.format(repo=self.repo, arquivo=arquivo, versao=self.versao or VERSAO_PADRAO_HF)
+
+
+ORIGENS: dict[str, type[Origem]] = {"kaggle": OrigemKaggle, "hf": OrigemHuggingFace}
+
+
+def origem_de(texto: str) -> Origem:
+    """Escolhe a estratégia pelo prefixo (kaggle: ou hf:; sem prefixo, Hugging Face)."""
+    servico, _, repo = texto.partition(":") if ":" in texto else ("hf", "", texto)
     repo, _, versao = repo.partition("@")
-    if servico not in URLS or repo.count("/") != 1 or (servico == "kaggle" and versao and not versao.isdigit()):
-        raise SystemExit(f"origem inválida: {origem!r} (use kaggle:dono/nome[@número] ou hf:usuario/nome[@revisão])")
-    if servico == "kaggle":
-        sufixo = VERSAO_KAGGLE.format(versao=versao) if versao else ""
-        return URLS["kaggle"].format(repo=repo, arquivo=arquivo) + sufixo
-    return URLS["hf"].format(repo=repo, arquivo=arquivo, versao=versao or VERSAO_PADRAO_HF)
+    if servico not in ORIGENS:
+        raise SystemExit(f"origem inválida: {texto!r} (use {FORMATO_ORIGEM})")
+    try:
+        return ORIGENS[servico](repo, versao)
+    except ValueError as erro:
+        raise SystemExit(f"origem inválida: {texto!r}: {erro}") from erro
 
 
 def tamanho_remoto(url: str) -> int:
@@ -67,8 +110,8 @@ def tamanho_remoto(url: str) -> int:
     return int(achado.group(1))
 
 
-def baixar(origem: str, arquivo: str, destino: Path) -> None:
-    url = url_de(origem, arquivo)
+def baixar(origem: Origem, arquivo: str, destino: Path) -> None:
+    url = origem.url(arquivo)
     total = tamanho_remoto(url)
     final = destino / arquivo
     if final.exists() and final.stat().st_size == total:
@@ -110,6 +153,7 @@ def main() -> None:
     args = ap.parse_args()
     if not args.origem:
         raise SystemExit("informe a origem dos modelos (--origem ou IA_MODELOS_REPO)")
+    origem = origem_de(args.origem)  # origem inválida para aqui, antes de apagar qualquer arquivo
     destino = Path(args.destino)
     destino.mkdir(parents=True, exist_ok=True)
     arquivos = args.arquivos.split(",")
@@ -123,7 +167,7 @@ def main() -> None:
             (destino / arquivo).unlink(missing_ok=True)
             (destino / f"{arquivo}.parcial").unlink(missing_ok=True)
     for arquivo in arquivos:
-        baixar(args.origem, arquivo, destino)
+        baixar(origem, arquivo, destino)
     registro.write_text(args.origem + "\n", encoding="utf-8")
 
 
