@@ -1,6 +1,6 @@
 # ADR-0008: Nova tentativa, tempo limite e camada anticorrupção na integração com as IAs
 
-- **Status:** aceito
+- **Status:** substituído pelo [ADR-0011](0011-tempo-limite-sem-nova-tentativa.md)
 - **Data:** 2026-11-28
 - **PR que implementou:** [#29](https://github.com/Cavalheiro07/revcode/pull/29), [#46](https://github.com/Cavalheiro07/revcode/pull/46), [#60](https://github.com/Cavalheiro07/revcode/pull/60) e [#35](https://github.com/Cavalheiro07/revcode/pull/35)
 
