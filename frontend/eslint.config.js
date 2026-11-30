@@ -34,6 +34,11 @@ export default [
     },
   },
   {
+    // Provider e hook do mesmo contexto ficam juntos de propósito (coesão); o custo é perder o Fast Refresh neles.
+    files: ['src/state/**', 'src/i18n/**'],
+    rules: { 'react-refresh/only-export-components': 'off' },
+  },
+  {
     // Arquivos de configuração rodam no Node (process.env), não no navegador.
     files: ['vite.config.js', 'eslint.config.js'],
     languageOptions: { globals: globals.node },

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 
 // Erro de validação da API vem com o caminho do campo (ex.: /answers/2/line): ajuda a achar o problema.
 function describe(err) {
@@ -21,6 +21,6 @@ export function useFormStatus() {
     }
   }
   const fail = (error) => setStatus({ busy: false, error, ok: null });
-  const succeed = (ok) => setStatus({ busy: false, error: null, ok });
+  const succeed = useCallback((ok) => setStatus({ busy: false, error: null, ok }), []);
   return { ...status, run, fail, succeed };
 }
