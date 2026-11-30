@@ -108,8 +108,8 @@ interface Review {
 abstract class ConversionCheck {
   private next: ConversionCheck | null = null;
 
-  /** Liga a próxima verificação e a devolve, para encadear: a.then(b).then(c). */
-  then(next: ConversionCheck): ConversionCheck {
+  /** Liga a próxima verificação e a devolve, para encadear: a.setNext(b).setNext(c). */
+  setNext(next: ConversionCheck): ConversionCheck {
     this.next = next;
     return next;
   }
@@ -166,10 +166,10 @@ class LinesInsideCode extends ConversionCheck {
 
 /** A corrente na ordem em que as regras são conferidas (as baratas e as que explicam melhor primeiro). */
 const CHECKS = new HasCode();
-CHECKS.then(new OneCategoryPerLine())
-  .then(new KnownCategories())
-  .then(new LineCountInRange())
-  .then(new LinesInsideCode());
+CHECKS.setNext(new OneCategoryPerLine())
+  .setNext(new KnownCategories())
+  .setNext(new LineCountInRange())
+  .setNext(new LinesInsideCode());
 
 function groupByLine(gabarito: ItemGabaritoIa[]): [number, ItemGabaritoIa[]][] {
   const byLine = new Map<number, ItemGabaritoIa[]>();
