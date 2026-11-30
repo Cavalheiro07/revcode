@@ -1,4 +1,5 @@
 import type { Prisma, User } from '@prisma/client';
+import type { PreferencesEraser } from '../lib/preferences.js';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { DAILY_SIZE, todayOf } from '../lib/daily.js';
@@ -11,6 +12,8 @@ const RoleSchema = z.enum(['USER', 'ADMIN']);
 
 export const adminUserRoutes: FastifyPluginAsyncZod = async (app) => {
   const { prisma } = app.deps;
+  // Daqui só sai a limpeza das preferências de quem é excluído.
+  const preferences: PreferencesEraser = app.deps.preferences;
   const common = { onRequest: app.requireAdmin };
   const security = [{ bearerAuth: [] }];
   const tags = ['admin'];
@@ -177,7 +180,7 @@ export const adminUserRoutes: FastifyPluginAsyncZod = async (app) => {
       }
       await assertKeepsAnAdmin(user);
       await prisma.user.delete({ where: { id: user.id } });
-      await app.deps.preferences.remove(user.id);
+      await preferences.remove(user.id);
       return reply.status(204).send();
     },
   );

@@ -21,15 +21,27 @@ export interface Preferences {
  * Preferências por usuário (tema e plano premium). Ficam no MongoDB, fora do Postgres, porque são um
  * documento pequeno e solto por pessoa, que muda de forma independente do resto dos dados.
  */
-export interface PreferencesStore {
+export interface PreferencesStore extends PreferencesReader, PreferencesWriter, PreferencesEraser {
+  close(): Promise<void>;
+}
+
+/** Leitura: o que o jogo precisa para escolher o idioma da correção e liberar os desafios extras. */
+export interface PreferencesReader {
   get(userId: string): Promise<Preferences>;
+}
+
+/** Escrita: o que a própria pessoa muda na conta (tema, idioma e plano). */
+export interface PreferencesWriter {
   setTheme(userId: string, theme: Theme): Promise<Preferences>;
   setLanguage(userId: string, language: Language): Promise<Preferences>;
   /** Assinatura simulada: não existe cobrança de verdade. */
   subscribe(userId: string, plan: Plan, now: Date): Promise<Preferences>;
   cancel(userId: string): Promise<Preferences>;
+}
+
+/** Limpeza: quando a conta deixa de existir, as preferências vão junto. */
+export interface PreferencesEraser {
   remove(userId: string): Promise<void>;
-  close(): Promise<void>;
 }
 
 const EMPTY: Preferences = { theme: null, language: null, premium: { active: false, plan: null, since: null } };
