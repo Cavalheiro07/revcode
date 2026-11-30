@@ -1,7 +1,7 @@
 import type { Config } from '../config.js';
 import { AppError } from './errors.js';
 
-// Cliente do serviço das IAs (api.py, repositório revcode_datasets; contrato em API.md e openapi.json de lá).
+// Cliente do serviço das IAs (ia/api.py).
 // O backend só usa a parte de geração: a fila de desafios gerados e auditados. Revisão, publicação, calendário e
 // correção continuam aqui, no banco do RevCode.
 
@@ -60,7 +60,7 @@ export interface IaClient {
 }
 
 const FORA_DO_AR =
-  'O serviço das IAs está fora do ar. Suba o api.py do revcode_datasets (python api.py --mock ou python subir.py).';
+  'O serviço das IAs está fora do ar. Suba o contêiner: docker compose -f docker-compose.local.yml up -d ia.';
 
 /**
  * Esperas antes de cada nova tentativa (ms). Só as leituras (GET) tentam de novo: repetir um POST poderia gerar
@@ -73,6 +73,9 @@ const TRANSIENT_STATUS = new Set([502, 503, 504]);
 type CallInit = { method?: string; body?: unknown; admin?: boolean };
 
 class TransientFailure extends Error {}
+
+/** Estourou o tempo limite: o serviço está travado, e repetir só multiplicaria a espera do admin. */
+const isTimeout = (err: unknown) => err instanceof Error && err.name === 'TimeoutError';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -93,7 +96,7 @@ export function createIaClient(config: Config): IaClient {
     return headers;
   }
 
-  /** Uma tentativa: falha de rede ou status passageiro viram TransientFailure; o resto vira AppError ou a resposta. */
+  /** Uma tentativa: rede ou status passageiro viram TransientFailure; tempo limite e o resto, AppError. */
   async function attempt<T>(path: string, init: CallInit): Promise<T> {
     let res: Response;
     try {
@@ -103,7 +106,8 @@ export function createIaClient(config: Config): IaClient {
         body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
         signal: AbortSignal.timeout(config.IA_TIMEOUT_MS),
       });
-    } catch {
+    } catch (err) {
+      if (isTimeout(err)) throw new AppError(503, 'IA_UNAVAILABLE', FORA_DO_AR);
       throw new TransientFailure();
     }
     const data = (await res.json().catch(() => null)) as (T & { erro?: string }) | null;
