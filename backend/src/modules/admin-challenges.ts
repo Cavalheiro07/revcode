@@ -8,7 +8,9 @@ import {
   OriginSchema,
   PageQuery,
   StatusSchema,
+  assertLinesInCode,
   lineCount,
+  type LineErrors,
 } from '../lib/schemas.js';
 
 // Cadastro de desafios do painel de admin: criar, importar, editar, publicar, arquivar e excluir.
@@ -43,15 +45,19 @@ const ChallengeFields = z.object({
   sourceId: z.string().trim().max(80).nullish(),
 });
 
+const ANSWER_ERRORS: LineErrors = {
+  code: 'INVALID_ANSWERS',
+  outside: (line) => `A linha ${line} do gabarito não existe no código.`,
+  repeated: (line) => `A linha ${line} aparece duas vezes no gabarito.`,
+};
+
 /** Gabarito indiscutível: cada linha existe no código e aparece uma vez só. */
 function checkAnswers(code: string, answers: { line: number }[]) {
-  const lines = lineCount(code);
-  const seen = new Set<number>();
-  for (const a of answers) {
-    if (a.line > lines) throw badRequest('INVALID_ANSWERS', `A linha ${a.line} do gabarito não existe no código.`);
-    if (seen.has(a.line)) throw badRequest('INVALID_ANSWERS', `A linha ${a.line} aparece duas vezes no gabarito.`);
-    seen.add(a.line);
-  }
+  assertLinesInCode(
+    code,
+    answers.map((a) => a.line),
+    ANSWER_ERRORS,
+  );
 }
 
 export const adminChallengeRoutes: FastifyPluginAsyncZod = async (app) => {
