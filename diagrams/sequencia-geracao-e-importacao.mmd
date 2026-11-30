@@ -1,0 +1,26 @@
+sequenceDiagram
+    actor A as Admin
+    participant F as Frontend
+    participant B as admin-ia.ts
+    participant K as IaClient (ia.ts)
+    participant IA as Serviço das IAs
+    participant V as convertFromIa (ia-conversao.ts)
+    participant DB as PostgreSQL
+
+    A->>F: pede N desafios
+    F->>B: POST /api/admin/ia/generate
+    B->>K: gerar(N)
+    K->>IA: POST /admin/gerar (sem nova tentativa)
+    IA-->>K: 202 andamento
+    Note over IA: IA 1 → IA 2 → IA 3 → auditor → fila (minutos por desafio)
+    A->>F: abre a revisão
+    F->>B: GET /api/admin/ia/queue
+    B->>K: fila()
+    K->>IA: GET /admin/fila (até 3 tentativas)
+    IA-->>K: desafios no formato do serviço
+    B->>V: convertFromIa(cada desafio)
+    V-->>B: desafio do jogo ou motivo da recusa
+    A->>F: importa os aprovados
+    F->>B: POST /api/admin/ia/import
+    B->>DB: cria os desafios como DRAFT
+    Note over A,DB: o admin publica e agenda no calendário

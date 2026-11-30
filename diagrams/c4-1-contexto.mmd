@@ -1,0 +1,14 @@
+flowchart LR
+    jogador["Jogador<br/>[Pessoa]<br/><small>Resolve o desafio do dia</small>"]
+    admin["Admin<br/>[Pessoa]<br/><small>Gera, revisa e agenda desafios</small>"]
+    revcode["RevCode<br/>[Sistema]<br/><small>Jogo diário de revisão de código Python</small>"]
+    kaggle["Kaggle<br/>[Sistema externo]<br/><small>Modelos e dados de exemplo</small>"]
+    jogador -- "chamada<br/>HTTPS" --> revcode
+    admin -- "chamada<br/>HTTPS" --> revcode
+    revcode -- "fluxo<br/>download na 1ª subida" --> kaggle
+    classDef pessoa fill:#08427b,color:#fff,stroke:#052e56
+    classDef sistema fill:#1168bd,color:#fff,stroke:#0b4884
+    classDef externo fill:#999,color:#fff,stroke:#6b6b6b
+    class jogador,admin pessoa
+    class revcode sistema
+    class kaggle externo

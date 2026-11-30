@@ -1,0 +1,24 @@
+flowchart LR
+    usuario["Jogador ou admin<br/>[Pessoa]"]
+    subgraph rc["RevCode"]
+        front["Frontend<br/>[Contêiner: React + Vite]<br/><small>frontend/</small>"]
+        api["Backend<br/>[Contêiner: Node 22 + Fastify]<br/><small>backend/</small>"]
+        ia["Serviço das IAs<br/>[Contêiner: Python + llama.cpp]<br/><small>ia/</small>"]
+        pg[("PostgreSQL<br/>[Banco: Prisma]<br/><small>usuários, desafios, envios</small>")]
+        mongo[("MongoDB<br/>[Banco]<br/><small>preferências</small>")]
+        vol[("Volume ia-modelos<br/>[Arquivos GGUF]")]
+    end
+    kaggle["Kaggle<br/>[Sistema externo]"]
+    usuario -- "chamada<br/>HTTPS" --> front
+    front -- "chamada<br/>HTTP/JSON, JWT" --> api
+    api -- "chamada<br/>SQL" --> pg
+    api -- "chamada<br/>protocolo MongoDB" --> mongo
+    api -- "chamada<br/>HTTP/JSON, só admin" --> ia
+    ia -- "arquivo<br/>lê os modelos" --> vol
+    ia -- "fluxo<br/>download HTTPS" --> kaggle
+    classDef pessoa fill:#08427b,color:#fff,stroke:#052e56
+    classDef conteiner fill:#438dd5,color:#fff,stroke:#2e6295
+    classDef externo fill:#999,color:#fff,stroke:#6b6b6b
+    class usuario pessoa
+    class front,api,ia,pg,mongo,vol conteiner
+    class kaggle externo

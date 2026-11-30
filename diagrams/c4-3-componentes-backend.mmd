@@ -1,0 +1,30 @@
+flowchart LR
+    front["Frontend<br/>[Contêiner]"]
+    subgraph backend["Backend (Fastify)"]
+        app["Raiz de composição<br/>[Componente: src/app.ts]"]
+        auth["Autenticação<br/>[Componente: src/plugins/auth.ts]"]
+        jogo["Módulos do jogo<br/>[Componente: src/modules/challenges, stats, account, preferences]"]
+        adm["Módulos do admin<br/>[Componente: src/modules/admin-*]"]
+        regras["Regras<br/>[Componente: src/lib/scoring, daily, schemas]"]
+        prefs["Preferências<br/>[Componente: src/lib/preferences.ts]"]
+        acl["Integração com as IAs<br/>[Componente: src/lib/ia.ts, ia-conversao.ts]"]
+    end
+    pg[("PostgreSQL")]
+    mongo[("MongoDB")]
+    ia["Serviço das IAs<br/>[Contêiner]"]
+    front -- "chamada<br/>HTTP/JSON" --> app
+    app -- chamada --> auth
+    app -- chamada --> jogo
+    app -- chamada --> adm
+    jogo -- chamada --> regras
+    jogo -- chamada --> prefs
+    adm -- chamada --> regras
+    adm -- chamada --> acl
+    jogo -- "chamada<br/>SQL" --> pg
+    adm -- "chamada<br/>SQL" --> pg
+    prefs -- "chamada<br/>protocolo MongoDB" --> mongo
+    acl -- "chamada<br/>HTTP/JSON" --> ia
+    classDef componente fill:#85bbf0,color:#000,stroke:#5d82a8
+    classDef conteiner fill:#438dd5,color:#fff,stroke:#2e6295
+    class app,auth,jogo,adm,regras,prefs,acl componente
+    class front,ia,pg,mongo conteiner

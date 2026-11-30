@@ -1,0 +1,22 @@
+sequenceDiagram
+    actor J as Jogador
+    participant F as Frontend
+    participant C as challenges.ts
+    participant S as scoring.ts
+    participant DB as PostgreSQL
+
+    J->>F: marca linhas e categorias e envia
+    F->>C: POST /api/challenges/:id/submissions (JWT)
+    C->>DB: desafio, gabarito e envios do dia
+    C->>C: liberado? ainda não enviado?
+    C->>C: assertLinesInCode(marcações)
+    C->>S: evaluate(gabarito, marcações)
+    S-->>C: acertos, erros, não vistos e pontos
+    C->>DB: cria Submission + SubmissionMark
+    alt já havia envio (@@unique)
+        DB-->>C: P2002
+        C-->>F: 409 ALREADY_SUBMITTED
+    else
+        C-->>F: 201 correção por linha, explicações e versão limpa
+    end
+    F-->>J: tela de resultado
