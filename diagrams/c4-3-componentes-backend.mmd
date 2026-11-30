@@ -3,7 +3,7 @@ flowchart LR
     subgraph backend["Backend (Fastify)"]
         app["Raiz de composição<br/>[Componente: src/app.ts]"]
         auth["Autenticação<br/>[Componente: src/plugins/auth.ts]"]
-        jogo["Módulos do jogo<br/>[Componente: src/modules/challenges, stats, account, preferences]"]
+        jogo["Módulos do jogo<br/>[Componente: src/modules/challenges, stats, account, preferences, auth, health]"]
         adm["Módulos do admin<br/>[Componente: src/modules/admin-*]"]
         regras["Regras<br/>[Componente: src/lib/scoring, daily, schemas]"]
         prefs["Preferências<br/>[Componente: src/lib/preferences.ts]"]
@@ -20,6 +20,9 @@ flowchart LR
     jogo -- chamada --> prefs
     adm -- chamada --> regras
     adm -- chamada --> acl
+    adm -- chamada --> prefs
+    auth -- "chamada<br/>SQL" --> pg
+    regras -- "chamada<br/>SQL" --> pg
     jogo -- "chamada<br/>SQL" --> pg
     adm -- "chamada<br/>SQL" --> pg
     prefs -- "chamada<br/>protocolo MongoDB" --> mongo

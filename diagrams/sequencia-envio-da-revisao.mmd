@@ -4,10 +4,12 @@ sequenceDiagram
     participant C as challenges.ts
     participant S as scoring.ts
     participant DB as PostgreSQL
+    participant M as MongoDB (preferências)
 
     J->>F: marca linhas e categorias e envia
     F->>C: POST /api/challenges/:id/submissions (JWT)
     C->>DB: desafio, gabarito e envios do dia
+    C->>M: plano (há desafios extras?)
     C->>C: liberado? ainda não enviado?
     C->>C: assertLinesInCode(marcações)
     C->>S: evaluate(gabarito, marcações)
@@ -17,6 +19,7 @@ sequenceDiagram
         DB-->>C: P2002
         C-->>F: 409 ALREADY_SUBMITTED
     else
+        C->>M: idioma das explicações
         C-->>F: 201 correção por linha, explicações e versão limpa
     end
     F-->>J: tela de resultado
