@@ -5,7 +5,7 @@ Como subir o sistema está no [README](../README.md#como-rodar).
 
 ## Testar tudo (roteiro para o grupo)
 
-Depois dos passos 1 a 3, com o `docker compose logs -f ia` mostrando `RevCode API 1.0 [real]`:
+Com o sistema no ar e o `docker compose -f docker-compose.local.yml logs -f ia` mostrando `RevCode API 1.0 [real]`:
 
 1. Entre em http://localhost:5173 como `demo@revcode.dev` / `demo12345`, resolva o desafio de hoje e veja a correção
    (linhas, explicações e versão limpa).
@@ -17,7 +17,7 @@ Depois dos passos 1 a 3, com o `docker compose logs -f ia` mostrando `RevCode AP
 4. Abra o rascunho importado (link na própria revisão ou em **Admin → Desafios**), publique-o e agende-o em
    **Admin → Calendário**.
 
-Sem memória para os modelos, faça o mesmo com `IA_MODO=teste` no `backend/.env` (o passo 2 devolve desafios
+Sem memória para os modelos, faça o mesmo com `IA_MODO=teste` (comando no [README](../README.md#como-rodar); o passo 2 devolve desafios
 prontos na hora).
 
 Cada pessoa que roda o projeto tem o **próprio banco e a própria fila** (volumes do Docker na máquina dela): o que
@@ -47,14 +47,14 @@ solução), e um bloco menor entra inteiro no gabarito.
 | Revisar, importar e publicar pela tela | Testado no Windows, em desktop e celular |
 | Reiniciar o serviço das IAs com os modelos já baixados | Testado num Linux: sobe em segundos, sem baixar de novo |
 | `docker compose up` de ponta a ponta | Testado num Linux com Docker (GitHub Actions, 20/10/2026): construir as imagens e subir tudo levou ~1,5 min; baixar e carregar os modelos, ~1 min; gerar 1 desafio pela API do backend, 26 min (a primeira rodada de 20 tentativas não aprovou nenhum, a segunda aprovou em 5); importar funcionou; reiniciar a IA levou 15 s, sem baixar de novo |
-| `docker compose up` no Windows (Docker Desktop) | Ainda não testado. Se der erro, mande o `docker compose logs ia` para o grupo |
+| `docker compose up` no Windows (Docker Desktop) | Testado em 30/11/2026 no modo de teste, a partir de um clone limpo: login, desafio, envio, geração e importação. Os modelos reais no Docker Desktop ainda não foram testados |
 
 Às vezes um pedido de 1 desafio termina sem nenhum: o gerador desiste depois de 20 tentativas, e só cerca de 1 em
 cada 14 tentativas passa no auditor. Basta pedir de novo.
 
 ## Tokens e logins
 
-**Para testar na sua máquina, você não precisa criar nenhum token.** Copiar o `.env.example` para `.env` basta, e os
+**Para testar na sua máquina, você não precisa criar nenhum token.** O compose da raiz já traz os valores de teste, e os
 modelos são baixados sem login. A tabela diz quem precisa de cada um; os passos para gerar vêm logo abaixo.
 
 | O quê | Quem precisa | Para quê |
@@ -77,7 +77,7 @@ Gere um valor aleatório para cada um (Node já é pré-requisito):
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
-Cole o resultado no `backend/.env` (`JWT_SECRET=...`; o mínimo é de 16 caracteres) e rode `docker compose up -d` de
+Cole o resultado no `backend/.env` (`JWT_SECRET=...`; o mínimo é de 16 caracteres) e rode `docker compose -f docker-compose.local.yml up -d` de
 novo. Trocar o `JWT_SECRET` desloga todo mundo. Para o `ADMIN_PASSWORD` valer, troque-o **antes** de rodar o seed. Se
 você subir o serviço das IAs fora do Docker com `--token <valor>`, use o mesmo valor em `IA_ADMIN_TOKEN`.
 
@@ -107,12 +107,12 @@ digite no navegador o código que aparece no terminal.
 | Sintoma | Causa provável |
 |---|---|
 | `docker compose` falha com erro de conexão | O Docker Desktop não está aberto |
-| A porta 3333, 5173 ou 55432 já está em uso | Outro processo está usando a porta. Feche-o ou troque `PORT` / `DB_PORT` no `backend/.env` |
-| `curl` logo depois do `up` não responde | A API ainda está aplicando as migrations. Espere alguns segundos ou veja `docker compose logs api` |
-| `npm test` falha por banco inexistente | Falta o `revcode_test`. Veja o passo 5 |
-| O frontend mostra "Não foi possível falar com o servidor" | A API não está no ar. Volte ao passo 2 |
-| "Hoje" aparece sem desafio | Acabaram os desafios publicados. Cadastre, importe ou gere mais (passo 4) e publique |
-| "Gerar com IA" diz que o gerador está fora do ar | O contêiner `ia` ainda está baixando ou carregando os modelos (veja `docker compose logs -f ia`) ou ficou sem memória. Veja o passo 4 |
-| `docker compose logs ia` mostra `o download não completou` ou erro de conexão | Internet instável ou bloqueada (rede da faculdade às vezes bloqueia). Rode `docker compose up -d` de novo: o download continua de onde parou |
+| A porta 3333, 5173 ou 55432 já está em uso | Outro processo está usando a porta. Feche-o; a do PostgreSQL muda com a variável `DB_PORT` |
+| `curl` logo depois do `up` não responde | A API ainda está aplicando as migrations. Espere alguns segundos ou veja `docker compose -f docker-compose.local.yml logs api` |
+| `npm test` falha por banco inexistente | Falta o `revcode_test`. Suba o banco: `docker compose -f backend/docker-compose.yml up -d db` |
+| O frontend mostra "Não foi possível falar com o servidor" | A API não está no ar. Veja `docker compose -f docker-compose.local.yml logs api` |
+| "Hoje" aparece sem desafio | Acabaram os desafios publicados. Cadastre, importe ou gere mais e publique |
+| "Gerar com IA" diz que o gerador está fora do ar | O contêiner `ia` ainda está baixando ou carregando os modelos (veja `docker compose -f docker-compose.local.yml logs -f ia`) ou ficou sem memória |
+| `docker compose -f docker-compose.local.yml logs ia` mostra `o download não completou` ou erro de conexão | Internet instável ou bloqueada (rede da faculdade às vezes bloqueia). Rode `docker compose -f docker-compose.local.yml up -d` de novo: o download continua de onde parou |
 | O contêiner `ia` reinicia sozinho ou é encerrado (`Killed`, código 137) | Falta memória: no Docker Desktop, *Settings → Resources → Memory* com pelo menos 6 GB, ou use `IA_MODO=teste` |
 | "Gerar com IA" mostra erro de token (`IA_TOKEN_INVALID`) | O serviço das IAs foi subido à parte com outro `--token`. Use o mesmo valor em `IA_ADMIN_TOKEN` no `backend/.env` |

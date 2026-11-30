@@ -130,6 +130,7 @@ export default function ChallengeEdit() {
   const [form, setForm] = useState(EMPTY);
   const [answers, setAnswers] = useState(() => Array.from({ length: MIN_ANSWERS }, () => ({ ...EMPTY_ANSWER })));
   const save = useFormStatus();
+  const { succeed } = save;
   const action = useFormStatus();
 
   useEffect(() => {
@@ -152,8 +153,8 @@ export default function ChallengeEdit() {
 
   // Mensagem deixada pela criação ao abrir o desafio recém-criado.
   useEffect(() => {
-    if (location.state?.ok) save.succeed(translate(location.state.ok));
-  }, [location.state]);
+    if (location.state?.ok) succeed(translate(location.state.ok));
+  }, [location.state, succeed]);
 
   const saved = useMemo(() => (original ? toBody(toForm(original).form, toForm(original).answers) : null), [original]);
   const body = toBody(form, answers);

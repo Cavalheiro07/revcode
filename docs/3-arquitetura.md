@@ -7,7 +7,8 @@ Node com módulos por funcionalidade e um banco relacional. A geração de desaf
 Python, chamado só pelo painel do admin. A decisão está no [ADR-0001](../adrs/0001-monolito-modular-e-servico-de-ia.md).
 
 **Quando adotar** (o que o livro pede e o RevCode tem): equipe pequena (seis pessoas), um domínio só, um banco
-relacional com regras que cruzam tabelas (envio, gabarito e calendário na mesma transação) e carga baixa (um desafio
+relacional com regras que cruzam tabelas (o envio e as marcações são gravados juntos; o calendário de uma data é trocado
+numa transação) e carga baixa (um desafio
 por dia). São os sinais da seção 6.5, "Quando adotar" (livro, p. 50): fronteiras internas com um time pequeno, transações
 que cruzam assuntos e nenhuma plataforma de operação distribuída.
 
@@ -30,8 +31,8 @@ flowchart LR
     admin["Admin<br/>[Pessoa]<br/><small>Gera, revisa e agenda desafios</small>"]
     revcode["RevCode<br/>[Sistema]<br/><small>Jogo diário de revisão de código Python</small>"]
     kaggle["Kaggle<br/>[Sistema externo]<br/><small>Modelos e dados de exemplo</small>"]
-    jogador -- "chamada<br/>HTTPS" --> revcode
-    admin -- "chamada<br/>HTTPS" --> revcode
+    jogador -- "chamada<br/>HTTP" --> revcode
+    admin -- "chamada<br/>HTTP" --> revcode
     revcode -- "fluxo<br/>download na 1ª subida" --> kaggle
     classDef pessoa fill:#08427b,color:#fff,stroke:#052e56
     classDef sistema fill:#1168bd,color:#fff,stroke:#0b4884
@@ -55,7 +56,7 @@ flowchart LR
         vol[("Volume ia-modelos<br/>[Arquivos GGUF]")]
     end
     kaggle["Kaggle<br/>[Sistema externo]"]
-    usuario -- "chamada<br/>HTTPS" --> front
+    usuario -- "chamada<br/>HTTP" --> front
     front -- "chamada<br/>HTTP/JSON, JWT" --> api
     api -- "chamada<br/>SQL" --> pg
     api -- "chamada<br/>protocolo MongoDB" --> mongo
@@ -80,10 +81,10 @@ A organização interna está no [ADR-0009](../adrs/0009-organizacao-interna-por
 | Parte | Pasta | Papel |
 |---|---|---|
 | Módulos | `backend/src/modules/` | Um plugin Fastify por funcionalidade: rotas, validação (Zod) e orquestração |
-| Regras | `backend/src/lib/` | Regras compartilhadas sem HTTP: pontuação, calendário, preferências, integração com as IAs |
+| Regras | `backend/src/lib/` | Regras compartilhadas, sem rotas: pontuação, calendário, preferências, integração com as IAs |
 | Plugins | `backend/src/plugins/` | Autenticação JWT e papel de admin, para todas as rotas |
 | Raiz de composição | `backend/src/app.ts` | Recebe as dependências e registra tudo |
-| Implementações reais | `backend/src/server.ts` | Cria o Prisma, o MongoDB e o relógio do sistema |
+| Implementações reais | `backend/src/server.ts` | Cria o Prisma, o MongoDB, o relógio e o cliente das IAs |
 
 A raiz de composição registra cada módulo como um plugin:
 
@@ -100,12 +101,12 @@ A raiz de composição registra cada módulo como um plugin:
       await api.register(adminChallengeRoutes, { prefix: '/admin' });
       await api.register(adminCalendarRoutes, { prefix: '/admin' });
       await api.register(adminUserRoutes, { prefix: '/admin' });
-      await api.register(adminIaRoutes, { prefix: '/admin', ia: deps.ia });
+      await api.register(adminIaRoutes, { prefix: '/admin' });
     },
     { prefix: '/api' },
 ```
 
-[`app.ts#L105-L119`](https://github.com/Cavalheiro07/revcode/blob/e3c6c1d6aaae47360ae47470728b521a3d293958/backend/src/app.ts#L105-L119)
+[`app.ts#L105-L119`](https://github.com/Cavalheiro07/revcode/blob/d6d5cb891448654203c6139ac7528161536219c9/backend/src/app.ts#L105-L119)
 
 ### C4, nível 3: componentes do backend
 
@@ -115,7 +116,7 @@ flowchart LR
     subgraph backend["Backend (Fastify)"]
         app["Raiz de composição<br/>[Componente: src/app.ts]"]
         auth["Autenticação<br/>[Componente: src/plugins/auth.ts]"]
-        jogo["Módulos do jogo<br/>[Componente: src/modules/challenges, stats, account, preferences]"]
+        jogo["Módulos do jogo<br/>[Componente: src/modules/challenges, stats, account, preferences, auth, health]"]
         adm["Módulos do admin<br/>[Componente: src/modules/admin-*]"]
         regras["Regras<br/>[Componente: src/lib/scoring, daily, schemas]"]
         prefs["Preferências<br/>[Componente: src/lib/preferences.ts]"]
@@ -132,6 +133,9 @@ flowchart LR
     jogo -- chamada --> prefs
     adm -- chamada --> regras
     adm -- chamada --> acl
+    adm -- chamada --> prefs
+    auth -- "chamada<br/>SQL" --> pg
+    regras -- "chamada<br/>SQL" --> pg
     jogo -- "chamada<br/>SQL" --> pg
     adm -- "chamada<br/>SQL" --> pg
     prefs -- "chamada<br/>protocolo MongoDB" --> mongo
@@ -153,10 +157,12 @@ sequenceDiagram
     participant C as challenges.ts
     participant S as scoring.ts
     participant DB as PostgreSQL
+    participant M as MongoDB (preferências)
 
     J->>F: marca linhas e categorias e envia
     F->>C: POST /api/challenges/:id/submissions (JWT)
     C->>DB: desafio, gabarito e envios do dia
+    C->>M: plano (há desafios extras?)
     C->>C: liberado? ainda não enviado?
     C->>C: assertLinesInCode(marcações)
     C->>S: evaluate(gabarito, marcações)
@@ -166,6 +172,7 @@ sequenceDiagram
         DB-->>C: P2002
         C-->>F: 409 ALREADY_SUBMITTED
     else
+        C->>M: idioma das explicações
         C-->>F: 201 correção por linha, explicações e versão limpa
     end
     F-->>J: tela de resultado
@@ -201,11 +208,15 @@ sequenceDiagram
     V-->>B: desafio do jogo ou motivo da recusa
     A->>F: importa os aprovados
     F->>B: POST /api/admin/ia/import
+    B->>K: fila()
+    K->>IA: GET /admin/fila
+    IA-->>K: desafios no formato do serviço
+    B->>V: convertFromIa(cada escolhido)
     B->>DB: cria os desafios como DRAFT
     Note over A,DB: o admin publica e agenda no calendário
 ```
 
-A importação é [`admin-ia.ts#L110`](https://github.com/Cavalheiro07/revcode/blob/e3c6c1d6aaae47360ae47470728b521a3d293958/backend/src/modules/admin-ia.ts#L110); a integração está em
+A importação é [`admin-ia.ts#L86`](https://github.com/Cavalheiro07/revcode/blob/d6d5cb891448654203c6139ac7528161536219c9/backend/src/modules/admin-ia.ts#L86); a integração está em
 [7. Padrão transversal](7-transversal.md).
 
 ## Estilos considerados e descartados

@@ -22,5 +22,9 @@ sequenceDiagram
     V-->>B: desafio do jogo ou motivo da recusa
     A->>F: importa os aprovados
     F->>B: POST /api/admin/ia/import
+    B->>K: fila()
+    K->>IA: GET /admin/fila
+    IA-->>K: desafios no formato do serviço
+    B->>V: convertFromIa(cada escolhido)
     B->>DB: cria os desafios como DRAFT
     Note over A,DB: o admin publica e agenda no calendário

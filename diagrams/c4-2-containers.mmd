@@ -9,7 +9,7 @@ flowchart LR
         vol[("Volume ia-modelos<br/>[Arquivos GGUF]")]
     end
     kaggle["Kaggle<br/>[Sistema externo]"]
-    usuario -- "chamada<br/>HTTPS" --> front
+    usuario -- "chamada<br/>HTTP" --> front
     front -- "chamada<br/>HTTP/JSON, JWT" --> api
     api -- "chamada<br/>SQL" --> pg
     api -- "chamada<br/>protocolo MongoDB" --> mongo

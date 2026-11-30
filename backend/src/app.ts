@@ -34,8 +34,8 @@ export interface AppDeps {
   clock: Clock;
   /** Preferências por usuário (tema e premium), no MongoDB. */
   preferences: PreferencesStore;
-  /** Cliente do serviço das IAs; sem ele, um é criado a partir de IA_URL. */
-  ia?: IaClient;
+  /** Cliente do serviço das IAs. */
+  ia: IaClient;
 }
 
 declare module 'fastify' {
@@ -114,7 +114,7 @@ export async function buildApp(deps: AppDeps) {
       await api.register(adminChallengeRoutes, { prefix: '/admin' });
       await api.register(adminCalendarRoutes, { prefix: '/admin' });
       await api.register(adminUserRoutes, { prefix: '/admin' });
-      await api.register(adminIaRoutes, { prefix: '/admin', ia: deps.ia });
+      await api.register(adminIaRoutes, { prefix: '/admin' });
     },
     { prefix: '/api' },
   );

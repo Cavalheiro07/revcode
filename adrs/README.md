@@ -11,6 +11,7 @@ Uma decisão por arquivo, no formato do [modelo](0000-modelo.md): título, statu
 | [0005](0005-fluxo-de-contribuicao.md) | Main protegido, PR revisado e merge commit como estratégia única | aceito |
 | [0006](0006-modelos-num-dataset-publico.md) | Modelos de IA num dataset público, na versão mais recente | substituído pelo 0007 |
 | [0007](0007-versao-fixa-dos-modelos.md) | Versão dos modelos fixada no repositório | aceito |
-| [0008](0008-camada-anticorrupcao-e-resiliencia.md) | Nova tentativa, tempo limite e camada anticorrupção na integração com as IAs | aceito |
+| [0008](0008-camada-anticorrupcao-e-resiliencia.md) | Nova tentativa, tempo limite e camada anticorrupção na integração com as IAs | substituído pelo 0011 |
 | [0009](0009-organizacao-interna-por-funcionalidade.md) | Backend organizado por funcionalidade, com a composição num ponto só | aceito |
 | [0010](0010-implantacao-com-docker-compose.md) | Implantação com Docker Compose numa máquina | aceito |
+| [0011](0011-tempo-limite-sem-nova-tentativa.md) | Tempo limite estourado não gera nova tentativa na integração com as IAs | aceito |
