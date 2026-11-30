@@ -19,6 +19,9 @@ Software, 2026): o que mudou no projeto por causa de arquitetura, SOLID, Clean C
 | Jefferson Andrey Dias Cardoso | 24017498 | [@jeffersonandrey](https://github.com/jeffersonandrey) |
 | João Pedro de Moura Bortoloti | 24020462 | [@JoaoBortoloti](https://github.com/JoaoBortoloti) |
 | Kauã Kouqui Uemura Zauli | 24027746 | [@Kouqui](https://github.com/Kouqui) |
+| Christian Lindoso Froz | 24017604 | [@christianlf](https://github.com/christianlf) |
+
+O Christian entrou no grupo para este trabalho; os outros cinco fazem o Projeto Integrador juntos.
 
 ## O que tem neste repositório
 
