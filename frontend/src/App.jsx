@@ -12,6 +12,9 @@ import Overview from './pages/admin/Overview.jsx';
 import Challenges from './pages/admin/Challenges.jsx';
 import ChallengeEdit from './pages/admin/ChallengeEdit.jsx';
 import ChallengeImport from './pages/admin/ChallengeImport.jsx';
+import Calendar from './pages/admin/Calendar.jsx';
+import Users from './pages/admin/Users.jsx';
+import UserDetail from './pages/admin/UserDetail.jsx';
 import { LogoMark } from './components/Icons.jsx';
 import { useAuth } from './state/AuthContext.jsx';
 import { StatsProvider } from './state/StatsContext.jsx';
@@ -87,6 +90,9 @@ export default function App() {
           <Route path="desafios/novo" element={<ChallengeEdit />} />
           <Route path="desafios/importar" element={<ChallengeImport />} />
           <Route path="desafios/:id" element={<ChallengeEdit />} />
+          <Route path="calendario" element={<Calendar />} />
+          <Route path="usuarios" element={<Users />} />
+          <Route path="usuarios/:id" element={<UserDetail />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
