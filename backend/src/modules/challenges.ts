@@ -13,10 +13,16 @@ import {
 import { localizeExplanation } from '../lib/explanations.js';
 import type { Language, PreferencesReader } from '../lib/preferences.js';
 import { ymdToDate } from '../lib/dates.js';
-import { badRequest, conflict, forbidden, notFound } from '../lib/errors.js';
+import { conflict, forbidden, notFound } from '../lib/errors.js';
 import { evaluate } from '../lib/scoring.js';
-import { CategorySchema, IdParams, lineCount } from '../lib/schemas.js';
+import { assertLinesInCode, CategorySchema, IdParams, lineCount, type LineErrors } from '../lib/schemas.js';
 import { isUniqueViolation } from '../lib/users.js';
+
+const MARK_ERRORS: LineErrors = {
+  code: 'INVALID_MARKS',
+  outside: (line) => `A linha ${line} não existe no código.`,
+  repeated: (line) => `A linha ${line} foi marcada mais de uma vez.`,
+};
 
 type FullChallenge = Challenge & { answers: ChallengeAnswer[] };
 
@@ -171,13 +177,11 @@ export const challengeRoutes: FastifyPluginAsyncZod = async (app) => {
       if (state === 'LOCKED') throw forbidden('CHALLENGE_LOCKED', 'Termine o desafio anterior para liberar este.');
 
       const { marks } = request.body;
-      const lines = lineCount(challenge.code);
-      const seen = new Set<number>();
-      for (const m of marks) {
-        if (m.line > lines) throw badRequest('INVALID_MARKS', `A linha ${m.line} não existe no código.`);
-        if (seen.has(m.line)) throw badRequest('INVALID_MARKS', `A linha ${m.line} foi marcada mais de uma vez.`);
-        seen.add(m.line);
-      }
+      assertLinesInCode(
+        challenge.code,
+        marks.map((m) => m.line),
+        MARK_ERRORS,
+      );
 
       const evaluation = evaluate(challenge.answers, marks);
       const resultByLine = new Map(evaluation.lines.map((l) => [l.line, l.status]));
