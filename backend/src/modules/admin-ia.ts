@@ -1,9 +1,9 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { AppError } from '../lib/errors.js';
-import { createIaClient, type DesafioIa, type IaClient } from '../lib/ia.js';
-import { SOURCE_IA, convertFromIa, titleOf } from '../lib/ia-conversao.js';
-import { IdParams, lineCount } from '../lib/schemas.js';
+import { createIaClient, type IaClient } from '../lib/ia.js';
+import { SOURCE_IA, convertFromIa, toQueued } from '../lib/ia-conversao.js';
+import { IdParams } from '../lib/schemas.js';
 
 const MAX_GENERATE = 50;
 const MAX_IMPORT = 100;
@@ -17,7 +17,7 @@ export const adminIaRoutes: FastifyPluginAsyncZod<{ ia?: IaClient }> = async (ap
   const security = [{ bearerAuth: [] }];
   const tags = ['admin', 'ia'];
 
-  async function importedIds(queue: DesafioIa[]) {
+  async function importedIds(queue: { id: string }[]) {
     const rows = await prisma.challenge.findMany({
       where: { source: SOURCE_IA, sourceId: { in: queue.map((d) => d.id) } },
       select: { id: true, sourceId: true },
@@ -61,31 +61,9 @@ export const adminIaRoutes: FastifyPluginAsyncZod<{ ia?: IaClient }> = async (ap
       const imported = await importedIds(queue);
       return {
         items: queue.map((desafio) => {
-          const conversion = convertFromIa(desafio);
-          return {
-            id: desafio.id,
-            createdAt: desafio.meta?.criado_em ?? null,
-            attention: desafio.meta?.atencao || null,
-            mandatoryReview: desafio.status === 'revisao_obrigatoria',
-            categories: desafio.categorias,
-            requested: desafio.meta?.pedidas ?? [],
-            importable: conversion.ok && !imported.has(desafio.id),
-            reason: conversion.ok ? null : conversion.reason,
-            importedAs: imported.get(desafio.id) ?? null,
-            // Para a revisão: o contexto como a IA 1 escreveu (com assinatura e exemplos), o gabarito do
-            // gerador (pode ter mais de um item por linha) e as suspeitas que o auditor não confirmou.
-            fullContext: desafio.contexto,
-            generatorAnswers: desafio.gabarito,
-            suggestions: desafio.sugestoes ?? [],
-            challenge: conversion.ok
-              ? { ...conversion.challenge, lineCount: lineCount(conversion.challenge.code) }
-              : {
-                  title: titleOf(desafio.contexto),
-                  code: desafio.codigo_exibido,
-                  cleanCode: desafio.codigo_limpo,
-                  lineCount: lineCount(desafio.codigo_exibido),
-                },
-          };
+          const queued = toQueued(desafio);
+          const importedAs = imported.get(queued.id) ?? null;
+          return { ...queued, importable: queued.reason === null && importedAs === null, importedAs };
         }),
       };
     },

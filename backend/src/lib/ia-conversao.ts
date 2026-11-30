@@ -187,6 +187,53 @@ function toAnswers(byLine: [number, ItemGabaritoIa[]][]): ChallengeFromIa['answe
   }));
 }
 
+/** O que a fila de revisão do admin mostra de um desafio gerado, nos termos do jogo. */
+export interface QueuedChallenge {
+  id: string;
+  createdAt: string | null;
+  attention: string | null;
+  mandatoryReview: boolean;
+  categories: string[];
+  requested: string[];
+  fullContext: string;
+  generatorAnswers: ItemGabaritoIa[];
+  suggestions: NonNullable<DesafioIa['sugestoes']>;
+  reason: string | null;
+  challenge:
+    | (ChallengeFromIa & { lineCount: number })
+    | { title: string; code: string; cleanCode: string; lineCount: number };
+}
+
+function previewOf(desafio: DesafioIa, conversion: Conversion): QueuedChallenge['challenge'] {
+  if (conversion.ok) return { ...conversion.challenge, lineCount: lineCount(conversion.challenge.code) };
+  return {
+    title: titleOf(desafio.contexto),
+    code: desafio.codigo_exibido,
+    cleanCode: desafio.codigo_limpo,
+    lineCount: lineCount(desafio.codigo_exibido),
+  };
+}
+
+/** Traduz um desafio da fila: só este arquivo e o ia.ts conhecem os campos do serviço das IAs. */
+export function toQueued(desafio: DesafioIa): QueuedChallenge {
+  const conversion = convertFromIa(desafio);
+  return {
+    id: desafio.id,
+    createdAt: desafio.meta?.criado_em ?? null,
+    attention: desafio.meta?.atencao || null,
+    mandatoryReview: desafio.status === 'revisao_obrigatoria',
+    categories: desafio.categorias,
+    requested: desafio.meta?.pedidas ?? [],
+    // Para a revisão: o contexto como a IA 1 escreveu (com assinatura e exemplos), o gabarito do
+    // gerador (pode ter mais de um item por linha) e as suspeitas que o auditor não confirmou.
+    fullContext: desafio.contexto,
+    generatorAnswers: desafio.gabarito,
+    suggestions: desafio.sugestoes ?? [],
+    reason: conversion.ok ? null : conversion.reason,
+    challenge: previewOf(desafio, conversion),
+  };
+}
+
 export function convertFromIa(desafio: DesafioIa): Conversion {
   const review: Review = { desafio, byLine: groupByLine(desafio.gabarito ?? []) };
   const reason = CHECKS.check(review);
