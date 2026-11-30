@@ -4,7 +4,7 @@
 >
 > Equipe: Guilherme Padilha Freire Alves, Gustavo de Assis Cavalheiro, Jefferson Andrey Dias Cardoso, João Pedro de Moura Bortoloti e Kauã Kouqui Uemura Zauli.
 
-Este documento resume o projeto como ele está hoje. Ele parte da documentação da Entrega 1 e incorpora as mudanças de regra de negócio que vieram com a construção dos datasets (ver `DATASETS.md`).
+Este documento é a visão geral do produto escrita no Projeto Integrador (Entrega 1 e as mudanças que vieram com a construção dos datasets, que ficam no repositório do Projeto Integrador). Os números de datasets são os daquela época; o contexto deste trabalho está em [docs/1-contexto.md](docs/1-contexto.md).
 
 ## 1. O que é
 
