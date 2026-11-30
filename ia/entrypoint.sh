@@ -10,8 +10,9 @@ MODO="${IA_MODO:-modelos}"
 # Dados de exemplo (enunciados do treino e desafios prontos do modo de teste): baixados uma vez para o
 # volume, de um dataset público do Kaggle (ver ia/README.md).
 DADOS=/modelos/dados
-if [ ! -f "$DADOS/dataset_injetora.test.jsonl" ]; then
-  python baixar_modelos.py --origem "${IA_DADOS_REPO:-kaggle:gustavocavalheiro07/revcode-dados}" \
+DADOS_REPO="${IA_DADOS_REPO:-kaggle:gustavocavalheiro07/revcode-dados@1}"
+if [ ! -f "$DADOS/dataset_injetora.test.jsonl" ] || [ "$(cat "$DADOS/.origem" 2>/dev/null)" != "$DADOS_REPO" ]; then
+  python baixar_modelos.py --origem "$DADOS_REPO" \
     --destino "$DADOS" --arquivos contexto.train.jsonl,dataset_injetora.test.jsonl,dataset_solucao.test.jsonl
 fi
 
@@ -27,9 +28,11 @@ if [ "$MODO" = "teste" ]; then
   exec python api.py --mock --host 0.0.0.0 --porta 8000 --datasets "$DADOS" --pasta /estado --fila /estado/fila.jsonl $TOKEN_OPCAO
 fi
 
-# Com os 3 modelos já no volume, sobe sem depender da internet.
+# Com os 3 modelos da mesma origem e versão já no volume, sobe sem depender da internet. Se a origem mudou (a
+# versão fixada em IA_MODELOS_REPO passou de @2 para @3, por exemplo), baixa os modelos de novo (ADR-0007).
 FALTA=""
 for m in contexto solucao injetora; do [ -f "/modelos/$m.gguf" ] || FALTA=sim; done
+[ "$(cat /modelos/.origem 2>/dev/null)" = "$IA_MODELOS_REPO" ] || FALTA=sim
 if [ -n "$IA_MODELOS_REPO" ] && [ -n "$FALTA" ]; then
   python baixar_modelos.py --origem "$IA_MODELOS_REPO" --destino /modelos
 fi

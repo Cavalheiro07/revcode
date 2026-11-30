@@ -1,8 +1,8 @@
 # ADR-0006: Modelos de IA num dataset público, na versão mais recente
 
-- **Status:** aceito
+- **Status:** substituído pelo [ADR-0007](0007-versao-fixa-dos-modelos.md)
 - **Data:** 2026-11-26
-- **PR que implementou:** [#42](https://github.com/Cavalheiro07/revcode/pull/42)
+- **PR que implementou:** {{PR:feat/ia-implantacao}}
 
 ## Contexto
 
