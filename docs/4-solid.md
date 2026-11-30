@@ -5,7 +5,21 @@ Os cinco princípios no código do RevCode, com o trecho, o efeito e, quando hou
 ## S: Responsabilidade única
 
 **Antes:** o `admin.ts` do Projeto Integrador cuidava do cadastro de desafios **e** do calendário do desafio diário:
-dois motivos para mudar no mesmo arquivo. **Depois** ([#49](https://github.com/Cavalheiro07/revcode/pull/49)), cada um no seu módulo:
+dois motivos para mudar no mesmo arquivo:
+
+```ts
+    '/challenges',
+```
+
+[`admin.ts#L83`](https://github.com/Cavalheiro07/revcode/blob/ba06bcfa996b4148f8267aac61c050d3630f5970/backend/src/modules/admin.ts#L83)
+
+```ts
+    '/daily',
+```
+
+[`admin.ts#L259`](https://github.com/Cavalheiro07/revcode/blob/ba06bcfa996b4148f8267aac61c050d3630f5970/backend/src/modules/admin.ts#L259)
+
+**Depois** ([#49](https://github.com/Cavalheiro07/revcode/pull/49)), cada um no seu módulo:
 
 ```ts
 export const adminChallengeRoutes: FastifyPluginAsyncZod = async (app) => {
@@ -39,13 +53,13 @@ Uma regra nova da conversão dos desafios da IA é uma classe nova encaixada na 
 
 ```ts
 const CHECKS = new HasCode();
-CHECKS.then(new OneCategoryPerLine())
-  .then(new KnownCategories())
-  .then(new LineCountInRange())
-  .then(new LinesInsideCode());
+CHECKS.setNext(new OneCategoryPerLine())
+  .setNext(new KnownCategories())
+  .setNext(new LineCountInRange())
+  .setNext(new LinesInsideCode());
 ```
 
-[`ia-conversao.ts#L168-L172`](https://github.com/Cavalheiro07/revcode/blob/e3c6c1d6aaae47360ae47470728b521a3d293958/backend/src/lib/ia-conversao.ts#L168-L172)
+[`ia-conversao.ts#L168-L172`](https://github.com/Cavalheiro07/revcode/blob/d6d5cb891448654203c6139ac7528161536219c9/backend/src/lib/ia-conversao.ts#L168-L172)
 
 O mesmo no serviço das IAs: um serviço de download novo é uma classe e uma entrada no dicionário
 ([#58](https://github.com/Cavalheiro07/revcode/pull/58)):
@@ -72,12 +86,13 @@ if (config.MONGO_URL) {
 }
 ```
 
-[`server.ts#L10-L15`](https://github.com/Cavalheiro07/revcode/blob/e3c6c1d6aaae47360ae47470728b521a3d293958/backend/src/server.ts#L10-L15)
+[`server.ts#L11-L16`](https://github.com/Cavalheiro07/revcode/blob/d6d5cb891448654203c6139ac7528161536219c9/backend/src/server.ts#L11-L16)
 
 As classes: [`preferences.ts#L54`](https://github.com/Cavalheiro07/revcode/blob/e3c6c1d6aaae47360ae47470728b521a3d293958/backend/src/lib/preferences.ts#L54) e
 [`preferences.ts#L113`](https://github.com/Cavalheiro07/revcode/blob/e3c6c1d6aaae47360ae47470728b521a3d293958/backend/src/lib/preferences.ts#L113).
 
-**Efeito:** os testes do backend rodam com a implementação em memória, sem MongoDB, e o comportamento é o mesmo.
+**Efeito:** os testes das rotas rodam com a implementação em memória, e o CI roda o teste do contrato também contra um
+MongoDB de verdade (`MONGO_TEST_URL` no `lint.yml`).
 
 ## I: Segregação de interfaces
 
@@ -124,12 +139,21 @@ Cada módulo declara só a que usa. O desafio diário só lê; a exclusão de co
 
 [`account.ts#L11`](https://github.com/Cavalheiro07/revcode/blob/e3c6c1d6aaae47360ae47470728b521a3d293958/backend/src/modules/account.ts#L11)
 
-**Efeito:** o compilador impede o módulo de desafios de alterar o plano de alguém, e um dublê de teste só precisa
-implementar o método usado.
+O módulo de preferências lê e escreve, mas não apaga:
+
+```ts
+  const store: PreferencesReader & PreferencesWriter = app.deps.preferences;
+```
+
+[`preferences.ts#L18`](https://github.com/Cavalheiro07/revcode/blob/fa43ec2ab63fc089c1aaacc36482f4ba6fa41584/backend/src/modules/preferences.ts#L18)
+
+**Efeito:** o compilador impede o módulo de desafios de alterar o plano de alguém.
 
 ## D: Inversão de dependência
 
-`buildApp` não cria nada: recebe as dependências como interfaces (`Clock`, `PreferencesStore`, `IaClient`):
+`buildApp` recebe o que varia entre produção e teste como interface (`Clock`, `PreferencesStore`, `IaClient`). O
+`PrismaClient` é a exceção assumida: é concreto, porque os testes usam um PostgreSQL de verdade
+([ADR-0009](../adrs/0009-organizacao-interna-por-funcionalidade.md)):
 
 ```ts
 export interface AppDeps {
@@ -138,21 +162,27 @@ export interface AppDeps {
   clock: Clock;
   /** Preferências por usuário (tema e premium), no MongoDB. */
   preferences: PreferencesStore;
-  /** Cliente do serviço das IAs; sem ele, um é criado a partir de IA_URL. */
-  ia?: IaClient;
+  /** Cliente do serviço das IAs. */
+  ia: IaClient;
 }
 ```
 
-[`app.ts#L31-L39`](https://github.com/Cavalheiro07/revcode/blob/e3c6c1d6aaae47360ae47470728b521a3d293958/backend/src/app.ts#L31-L39)
+[`app.ts#L31-L39`](https://github.com/Cavalheiro07/revcode/blob/d6d5cb891448654203c6139ac7528161536219c9/backend/src/app.ts#L31-L39)
 
 Quem escolhe as implementações é o `server.ts` em produção e o `test/helpers.ts` nos testes, que passa um relógio
 controlável:
 
 ```ts
-  const app = await buildApp({ config, prisma, clock, preferences: new MemoryPreferencesStore() });
+  const app = await buildApp({
+    config,
+    prisma,
+    clock,
+    preferences: new MemoryPreferencesStore(),
+    ia: createIaClient(config),
+  });
 ```
 
-[`helpers.ts#L38`](https://github.com/Cavalheiro07/revcode/blob/e3c6c1d6aaae47360ae47470728b521a3d293958/backend/test/helpers.ts#L38)
+[`helpers.ts#L39-L45`](https://github.com/Cavalheiro07/revcode/blob/d6d5cb891448654203c6139ac7528161536219c9/backend/test/helpers.ts#L39-L45)
 
 **Efeito:** os testes viram o dia (sequência de dias), simulam o serviço das IAs fora do ar e rodam sem MongoDB, sem
 mexer no código dos módulos.
