@@ -17,8 +17,8 @@ para a próxima; a primeira que falha devolve o motivo, que aparece para o admin
 abstract class ConversionCheck {
   private next: ConversionCheck | null = null;
 
-  /** Liga a próxima verificação e a devolve, para encadear: a.then(b).then(c). */
-  then(next: ConversionCheck): ConversionCheck {
+  /** Liga a próxima verificação e a devolve, para encadear: a.setNext(b).setNext(c). */
+  setNext(next: ConversionCheck): ConversionCheck {
     this.next = next;
     return next;
   }
@@ -31,24 +31,24 @@ abstract class ConversionCheck {
 }
 ```
 
-[`ia-conversao.ts#L108-L122`](https://github.com/Cavalheiro07/revcode/blob/e3c6c1d6aaae47360ae47470728b521a3d293958/backend/src/lib/ia-conversao.ts#L108-L122)
+[`ia-conversao.ts#L108-L122`](https://github.com/Cavalheiro07/revcode/blob/d6d5cb891448654203c6139ac7528161536219c9/backend/src/lib/ia-conversao.ts#L108-L122)
 
 ```ts
 const CHECKS = new HasCode();
-CHECKS.then(new OneCategoryPerLine())
-  .then(new KnownCategories())
-  .then(new LineCountInRange())
-  .then(new LinesInsideCode());
+CHECKS.setNext(new OneCategoryPerLine())
+  .setNext(new KnownCategories())
+  .setNext(new LineCountInRange())
+  .setNext(new LinesInsideCode());
 ```
 
-[`ia-conversao.ts#L168-L172`](https://github.com/Cavalheiro07/revcode/blob/e3c6c1d6aaae47360ae47470728b521a3d293958/backend/src/lib/ia-conversao.ts#L168-L172)
+[`ia-conversao.ts#L168-L172`](https://github.com/Cavalheiro07/revcode/blob/d6d5cb891448654203c6139ac7528161536219c9/backend/src/lib/ia-conversao.ts#L168-L172)
 
 ```mermaid
 classDiagram
     class ConversionCheck {
         <<abstract>>
         -next: ConversionCheck
-        +then(next) ConversionCheck
+        +setNext(next) ConversionCheck
         +check(review) string?
         #problem(review)* string?
     }
@@ -60,7 +60,7 @@ classDiagram
     ConversionCheck o-- ConversionCheck : next
 ```
 
-**Benefício:** uma regra nova é uma classe e um `.then()`; a conversão ficou só com a montagem do desafio, e cada regra
+**Benefício:** uma regra nova é uma classe e um `.setNext()`; a conversão ficou só com a montagem do desafio, e cada regra
 tem seu caso de teste. **Custo:** cinco classes onde havia cinco `if`s, e quem lê precisa seguir a corrente para
 saber a ordem.
 
@@ -134,7 +134,7 @@ serviços, o ganho é mais de organização do que de reúso.
 documentos, `findOne` e `findOneAndUpdate` com `$set` e `upsert`. Os módulos do jogo não deveriam conhecer nada disso
 ([ADR-0002](../adrs/0002-postgres-e-mongodb.md)).
 
-**Código.** `MongoPreferencesStore` adapta a coleção do MongoDB à interface que o jogo espera:
+**Código** ([#12](https://github.com/Cavalheiro07/revcode/pull/12)). `MongoPreferencesStore` adapta a coleção do MongoDB à interface que o jogo espera:
 
 ```ts
 export class MongoPreferencesStore implements PreferencesStore {
