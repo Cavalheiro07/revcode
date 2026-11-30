@@ -24,6 +24,9 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U revcode -d revcode_test"
           --health-interval 5s --health-timeout 5s --health-retries 10
+      mongo:
+        image: mongo:7
+        ports: ['27017:27017']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -37,6 +40,8 @@ jobs:
       - run: npm run format:check
       - run: npm run typecheck
       - run: npm test
+        env:
+          MONGO_TEST_URL: mongodb://localhost:27017
 
   frontend:
     name: Frontend (ESLint, Prettier e build)

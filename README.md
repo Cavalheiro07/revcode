@@ -59,7 +59,13 @@ migrations e seed, API, frontend e o serviço das IAs:
 Na primeira subida, o serviço das IAs baixa os modelos (~5 GB, uma vez só, sem login). Sem RAM para eles:
 
 ```bash
+# Linux, Mac ou Git Bash
 IA_MODO=teste docker compose -f docker-compose.local.yml up --build
+```
+
+```powershell
+# Windows (PowerShell)
+$env:IA_MODO='teste'; docker compose -f docker-compose.local.yml up --build
 ```
 
 Parar: `docker compose -f docker-compose.local.yml down` (com `-v`, apaga também os bancos e os modelos baixados).

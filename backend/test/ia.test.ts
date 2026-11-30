@@ -121,6 +121,25 @@ describe('resiliência', () => {
     }
   });
 
+  it('não repete uma leitura que estourou o tempo limite: o serviço está travado', async () => {
+    let vistos = 0;
+    const mudo = createServer(() => {
+      vistos += 1;
+    });
+    await new Promise<void>((resolve) => mudo.listen(0, '127.0.0.1', resolve));
+    const base = `http://127.0.0.1:${(mudo.address() as AddressInfo).port}/v1`;
+    try {
+      const erro = await client({ IA_URL: base, IA_TIMEOUT_MS: '100' })
+        .saude()
+        .catch((e) => e);
+      expect(erro).toMatchObject({ statusCode: 503, code: 'IA_UNAVAILABLE' });
+      expect(vistos).toBe(1);
+    } finally {
+      mudo.closeAllConnections();
+      mudo.close();
+    }
+  });
+
   it('não repete um pedido de geração, que poderia gerar desafios duas vezes', async () => {
     const { flaky, metodos, ia } = await instavel(1);
     try {
