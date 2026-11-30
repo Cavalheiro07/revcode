@@ -3,13 +3,13 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { conflict, unauthorized } from '../lib/errors.js';
 import { EmailSchema, NameSchema, PasswordSchema } from '../lib/schemas.js';
-import { checkPassword, hashPassword, isUniqueViolation, publicUser } from '../lib/users.js';
+import { checkPassword, hashPassword, isUniqueViolation, publicUser, tokenPayload } from '../lib/users.js';
 
 export const authRoutes: FastifyPluginAsyncZod = async (app) => {
   const { prisma, config } = app.deps;
   const rateLimit = { max: config.AUTH_RATE_LIMIT_MAX, timeWindow: '1 minute' };
 
-  const issueToken = (user: User) => app.jwt.sign({ sub: user.id, role: user.role });
+  const issueToken = (user: User) => app.jwt.sign(tokenPayload(user));
 
   app.post(
     '/auth/register',

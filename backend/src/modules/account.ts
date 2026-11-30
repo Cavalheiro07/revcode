@@ -3,7 +3,14 @@ import type { PreferencesEraser } from '../lib/preferences.js';
 import { z } from 'zod';
 import { badRequest, conflict } from '../lib/errors.js';
 import { EmailSchema, NameSchema, PasswordSchema } from '../lib/schemas.js';
-import { checkPassword, hashPassword, isUniqueViolation, publicUser } from '../lib/users.js';
+import {
+  assertKeepsAnAdmin,
+  checkPassword,
+  hashPassword,
+  isUniqueViolation,
+  publicUser,
+  tokenPayload,
+} from '../lib/users.js';
 
 export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
   const { prisma } = app.deps;
@@ -47,21 +54,21 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
       onRequest: app.authenticate,
       schema: {
         tags: ['conta'],
-        summary: 'Troca a senha',
+        summary: 'Troca a senha e devolve um token novo (os emitidos antes deixam de valer)',
         security,
         body: z.object({ currentPassword: z.string().min(1), newPassword: PasswordSchema }),
       },
     },
-    async (request, reply) => {
+    async (request) => {
       const { currentPassword, newPassword } = request.body;
       if (!(await checkPassword(currentPassword, request.currentUser.passwordHash))) {
         throw badRequest('INVALID_PASSWORD', 'A senha atual está incorreta.');
       }
-      await prisma.user.update({
+      const user = await prisma.user.update({
         where: { id: request.currentUser.id },
         data: { passwordHash: await hashPassword(newPassword) },
       });
-      return reply.status(204).send();
+      return { token: app.jwt.sign(tokenPayload(user)), user: publicUser(user) };
     },
   );
 
@@ -80,6 +87,7 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
       if (!(await checkPassword(request.body.password, request.currentUser.passwordHash))) {
         throw badRequest('INVALID_PASSWORD', 'A senha está incorreta.');
       }
+      await assertKeepsAnAdmin(prisma, request.currentUser);
       await prisma.user.delete({ where: { id: request.currentUser.id } });
       await preferences.remove(request.currentUser.id);
       return reply.status(204).send();

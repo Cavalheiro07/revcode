@@ -324,12 +324,16 @@ def asserts_do_unittest(codigo_teste: str) -> list[str]:
 # --------------------------------------------------------------------------
 
 
+IDENTIFICADOR_RE = re.compile(r"[A-Za-z_]\w*")
+
+
 def _assinatura_de(codigo: str, nomes_usados: str = "") -> str | None:
     arvore = parse_seguro(codigo)
     if arvore is None:
         return None
     defs = [n for n in arvore.body if isinstance(n, (ast.FunctionDef, ast.ClassDef))]
-    escolhidas = [d for d in defs if d.name in nomes_usados] or defs[-1:]
+    usados = set(IDENTIFICADOR_RE.findall(nomes_usados))  # nome inteiro: `sum` não casa com `sum_list`
+    escolhidas = [d for d in defs if d.name in usados] or defs[-1:]
     linhas = []
     for d in escolhidas:
         if isinstance(d, ast.FunctionDef):
@@ -471,6 +475,8 @@ AMOSTRA_RE = re.compile(
     re.S | re.I,
 )
 PONTUACAO_RE = re.compile(r"^Score\s*:.*$", re.M)
+# "Python (2.7.6)" e "PyPy2 (5.6.0)" são Python 2; "Python (3.2.3)" e "PyPy3 (2.4.0)" não.
+PYTHON2_RE = re.compile(r"^(?:Python\s*\(2\.|PyPy2\b)")
 
 
 def _secao_em_ingles(pagina: str) -> str:
@@ -510,7 +516,7 @@ def _submissoes_codenet(raiz: Path, pid: str, maximo: int) -> list[Submissao]:
         for row in csv.DictReader(arquivo):
             if row["language"] != "Python" or row["status"] != "Accepted":
                 continue
-            if "2." in row.get("original_language", ""):
+            if PYTHON2_RE.match(row.get("original_language", "")):
                 continue  # Python 2
             arq = raiz / "data" / pid / "Python" / f"{row['submission_id']}.{row['filename_ext']}"
             if arq.exists():

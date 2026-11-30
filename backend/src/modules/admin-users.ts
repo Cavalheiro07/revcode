@@ -1,4 +1,4 @@
-import type { Prisma, User } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import type { PreferencesEraser } from '../lib/preferences.js';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -6,7 +6,7 @@ import { DAILY_SIZE, todayOf } from '../lib/daily.js';
 import { dateToYmd, ymdToDate } from '../lib/dates.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { EmailSchema, IdParams, NameSchema, PageQuery, PasswordSchema } from '../lib/schemas.js';
-import { hashPassword, isUniqueViolation, publicUser } from '../lib/users.js';
+import { assertKeepsAnAdmin, hashPassword, isUniqueViolation, publicUser } from '../lib/users.js';
 
 const RoleSchema = z.enum(['USER', 'ADMIN']);
 
@@ -22,13 +22,6 @@ export const adminUserRoutes: FastifyPluginAsyncZod = async (app) => {
     const user = await prisma.user.findUnique({ where: { id } });
     if (!user) throw notFound('Usuário não encontrado.');
     return user;
-  }
-
-  /** Nunca deixa o sistema sem nenhum administrador. */
-  async function assertKeepsAnAdmin(user: User) {
-    if (user.role !== 'ADMIN') return;
-    const admins = await prisma.user.count({ where: { role: 'ADMIN' } });
-    if (admins <= 1) throw conflict('LAST_ADMIN', 'Este é o único administrador: promova outra pessoa antes.');
   }
 
   app.get('/overview', { ...common, schema: { tags, security, summary: 'Números gerais da plataforma' } }, async () => {
@@ -138,7 +131,7 @@ export const adminUserRoutes: FastifyPluginAsyncZod = async (app) => {
     },
     async (request) => {
       const user = await getOr404(request.params.id);
-      if (request.body.role === 'USER') await assertKeepsAnAdmin(user);
+      if (request.body.role === 'USER') await assertKeepsAnAdmin(prisma, user);
       try {
         return publicUser(await prisma.user.update({ where: { id: user.id }, data: request.body }));
       } catch (err) {
@@ -178,7 +171,7 @@ export const adminUserRoutes: FastifyPluginAsyncZod = async (app) => {
       if (user.id === request.currentUser.id) {
         throw badRequest('USE_ACCOUNT_ROUTE', 'Para excluir a própria conta, use DELETE /api/me.');
       }
-      await assertKeepsAnAdmin(user);
+      await assertKeepsAnAdmin(prisma, user);
       await prisma.user.delete({ where: { id: user.id } });
       await preferences.remove(user.id);
       return reply.status(204).send();

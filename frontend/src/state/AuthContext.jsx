@@ -86,10 +86,11 @@ export function AuthProvider({ children }) {
       login,
       register,
       logout,
+      start,
       setUser,
       retry: () => setAttempt((n) => n + 1),
     }),
-    [token, user, status, notice, login, register, logout],
+    [token, user, status, notice, login, register, logout, start],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
